@@ -1,0 +1,2610 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magico Albero di Natale VR - Laboratorio & Parco Innevato</title>
+  <!-- A-Frame 1.5.0 per supporto WebVR / WebXR e 3D fluido -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <!-- Tailwind CSS per un'interfaccia moderna, responsive e traslucida -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #070d19;
+      user-select: none;
+    }
+    .font-christmas {
+      font-family: 'Cinzel', serif;
+      letter-spacing: 0.04em;
+    }
+    /* Scrollbar personalizzata elegante per i pannelli */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.45);
+    }
+    /* Effetto vetro smerigliato */
+    .glass-panel {
+      background: rgba(12, 20, 38, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+    .color-swatch {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .color-swatch:hover {
+      transform: scale(1.15);
+    }
+    .color-swatch.active {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #fbbf24;
+    }
+    /* Nasconde il pulsante VR nativo di default per posizionarlo in modo ordinato o lasciarlo visibile in basso a destra */
+    .a-enter-vr {
+      bottom: 16px !important;
+      right: 16px !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================
+       SCENA 3D / WEBVR A-FRAME
+       ========================================================= -->
+  <a-scene
+    id="main-scene"
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;"
+    fog="type: exponential; color: #0b1528; density: 0.018"
+    vr-mode-ui="enabled: true"
+    cursor="rayOrigin: mouse; fuse: false"
+    raycaster="objects: .clickable"
+  >
+    <!-- Risorse e Mixin -->
+    <a-assets id="scene-assets">
+      <a-mixin id="snow-ground-mat" material="color: #eef6ff; roughness: 0.9; metalness: 0.05"></a-mixin>
+    </a-assets>
+
+    <!-- Cielo Stellato e Luce Ambientale Invernale -->
+    <a-sky id="env-sky" color="#081122"></a-sky>
+    <a-entity id="stars-container"></a-entity>
+
+    <!-- Luna piena luminosa nel cielo -->
+    <a-sphere position="-28 34 -55" radius="4.2" color="#fff9db" material="shader: flat; fog: false"></a-sphere>
+    <a-light type="directional" color="#b8d4ff" intensity="0.65" position="-20 35 -40"></a-light>
+    <a-light type="ambient" color="#3b5284" intensity="0.75"></a-light>
+
+    <!-- Sistema Particellare Neve che cade (leggero e fluido) -->
+    <a-entity id="snowfall-system" snow-fall="count: 450; area: 45; height: 22"></a-entity>
+
+    <!-- =========================================================
+         RIG CAMERA E CONTROLLER VR (Desktop + Visore VR)
+         ========================================================= -->
+    <a-entity id="player-rig" position="0 0 4.6" rotation="0 0 0">
+      <a-camera id="main-camera" position="0 1.65 0" look-controls="reverseMouseDrag: false" wasd-controls="acceleration: 28">
+        <!-- Cursore centrale per visori VR senza controller manuali (gaze fallback) -->
+        <a-entity
+          id="vr-gaze-cursor"
+          visible="false"
+          position="0 0 -1"
+          geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.022"
+          material="color: #fbbf24; shader: flat"
+          raycaster="objects: .clickable"
+        ></a-entity>
+      </a-camera>
+
+      <!-- Controller VR Destro e Sinistro con puntatore laser -->
+      <a-entity
+        id="left-hand"
+        laser-controls="hand: left"
+        raycaster="objects: .clickable; far: 25; lineColor: #60a5fa; lineOpacity: 0.75"
+      ></a-entity>
+      <a-entity
+        id="right-hand"
+        laser-controls="hand: right"
+        raycaster="objects: .clickable; far: 25; lineColor: #fbbf24; lineOpacity: 0.85"
+      ></a-entity>
+    </a-entity>
+
+    <!-- =========================================================
+         MONDO 1: LABORATORIO DI DECORAZIONE (WORKSHOP)
+         ========================================================= -->
+    <a-entity id="workshop-world" visible="true">
+      <!-- Terreno innevato del laboratorio -->
+      <a-circle rotation="-90 0 0" radius="24" mixin="snow-ground-mat"></a-circle>
+
+      <!-- Luce calda principale sull'albero -->
+      <a-light type="point" color="#ffdfa8" intensity="1.6" distance="14" position="2.2 3.6 2.8"></a-light>
+      <a-light type="point" color="#93c5fd" intensity="0.8" distance="14" position="-2.8 2.8 2.2"></a-light>
+
+      <!-- Piedistallo Girevole Centrale -->
+      <a-entity id="pedestal-base" position="0 0 0">
+        <a-cylinder position="0 0.08 0" radius="1.45" height="0.16" color="#5c1a1b" material="roughness: 0.5; metalness: 0.2"></a-cylinder>
+        <a-torus position="0 0.16 0" rotation="90 0 0" radius="1.44" radius-tubular="0.03" color="#d4af37" material="metalness: 0.8; roughness: 0.2"></a-torus>
+        <a-cylinder position="0 0.17 0" radius="1.36" height="0.03" color="#f8fafc" material="roughness: 0.9"></a-cylinder>
+      </a-entity>
+
+      <!-- Contenitore dell'Albero Girevole (ruotato dall'utente a 360°) -->
+      <a-entity id="workshop-tree-turntable" position="0 0.18 0" rotation="0 0 0">
+        <!-- Qui viene renderizzato dinamicamente l'albero in costruzione -->
+        <a-entity id="workshop-tree-root"></a-entity>
+      </a-entity>
+
+      <!-- Scenografia Accogliente del Laboratorio (Casetta di legno, lampioni, abeti sullo sfondo) -->
+      <a-entity id="workshop-scenery">
+        <!-- Lampione natalizio a sinistra -->
+        <a-entity position="-2.8 0 -1.5">
+          <a-cylinder position="0 1.4 0" radius="0.06" height="2.8" color="#1e293b" material="metalness: 0.6"></a-cylinder>
+          <a-box position="0 2.9 0" width="0.34" height="0.42" depth="0.34" color="#fef08a" material="emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+          <a-cone position="0 3.22 0" radius-bottom="0.28" height="0.24" color="#1e293b"></a-cone>
+          <a-light type="point" color="#fbbf24" intensity="1.1" distance="8" position="0 2.85 0"></a-light>
+        </a-entity>
+
+        <!-- Lampione natalizio a destra -->
+        <a-entity position="2.8 0 -1.5">
+          <a-cylinder position="0 1.4 0" radius="0.06" height="2.8" color="#1e293b" material="metalness: 0.6"></a-cylinder>
+          <a-box position="0 2.9 0" width="0.34" height="0.42" depth="0.34" color="#fef08a" material="emissive: #f59e0b; emissiveIntensity: 0.9"></a-box>
+          <a-cone position="0 3.22 0" radius-bottom="0.28" height="0.24" color="#1e293b"></a-cone>
+          <a-light type="point" color="#fbbf24" intensity="1.1" distance="8" position="0 2.85 0"></a-light>
+        </a-entity>
+
+        <!-- Cartello 3D di Benvenuto e Teletrasporto al Parco (utilizzabile anche in VR!) -->
+        <a-entity position="2.65 0 1.4" rotation="0 -38 0">
+          <a-cylinder position="0 0.72 0" radius="0.055" height="1.44" color="#451a03" material="roughness: 0.8"></a-cylinder>
+          <!-- Cornice esterna dorata -->
+          <a-box position="0 1.38 0" width="1.52" height="0.66" depth="0.07" color="#d97706" material="metalness: 0.75; roughness: 0.25"></a-box>
+          <!-- Pannello scuro ad alto contrasto -->
+          <a-box
+            id="vr-btn-to-park"
+            class="clickable"
+            position="0 1.38 0.012"
+            width="1.42"
+            height="0.56"
+            depth="0.07"
+            color="#064e3b"
+            material="roughness: 0.35"
+          >
+            <a-text
+              value="PARCO INNEVATO\nESPLORA GLI ALBERI ->"
+              align="center"
+              baseline="center"
+              color="#fef08a"
+              font="exo2bold"
+              width="2.15"
+              line-height="54"
+              position="0 0 0.042"
+            ></a-text>
+          </a-box>
+        </a-entity>
+
+        <!-- Pannello Diegetico VR per Ruotare l'Albero direttamente con il laser VR -->
+        <a-entity position="-2.35 1.15 1.5" rotation="0 42 0">
+          <a-box width="1.22" height="0.62" depth="0.06" color="#d97706" material="metalness: 0.7; roughness: 0.3"></a-box>
+          <a-box width="1.14" height="0.54" depth="0.07" position="0 0 0.005" color="#0f172a" material="roughness: 0.4">
+            <a-text value="RUOTA ALBERO 360°" align="center" font="exo2bold" color="#fde047" width="1.65" position="0 0.14 0.04"></a-text>
+            <a-box id="vr-rot-left" class="clickable" position="-0.27 -0.09 0.04" width="0.44" height="0.22" depth="0.04" color="#1d4ed8">
+              <a-text value="<- SX" align="center" font="exo2bold" color="#ffffff" width="1.75" position="0 0 0.03"></a-text>
+            </a-box>
+            <a-box id="vr-rot-right" class="clickable" position="0.27 -0.09 0.04" width="0.44" height="0.22" depth="0.04" color="#1d4ed8">
+              <a-text value="DX ->" align="center" font="exo2bold" color="#ffffff" width="1.75" position="0 0 0.03"></a-text>
+            </a-box>
+          </a-box>
+        </a-entity>
+
+        <!-- Console VR 3D Completa (visibile e usabile con laser quando indossi il visore!) -->
+        <a-entity id="vr-3d-control-board" position="-2.25 1.85 0.35" rotation="0 56 0">
+          <a-box width="1.48" height="1.12" depth="0.06" color="#d97706" material="metalness: 0.7; roughness: 0.25"></a-box>
+          <a-box width="1.40" height="1.04" depth="0.07" position="0 0 0.006" color="#0b1324" material="roughness: 0.4">
+            <a-text value="COMANDI RAPIDI VR" align="center" font="exo2bold" color="#fde047" width="1.8" position="0 0.42 0.04"></a-text>
+
+            <!-- Riga 1: Tipo Albero e Lucine -->
+            <a-box id="vr-cycle-tree" class="clickable" position="-0.34 0.22 0.04" width="0.62" height="0.18" depth="0.04" color="#065f46">
+              <a-text value="ALBERO / NEVE" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+            <a-box id="vr-cycle-lights" class="clickable" position="0.34 0.22 0.04" width="0.62" height="0.18" depth="0.04" color="#b45309">
+              <a-text value="CAMBIA LUCI" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+
+            <!-- Riga 2: Forma Pallina e Colore -->
+            <a-box id="vr-cycle-shape" class="clickable" position="-0.34 0.0 0.04" width="0.62" height="0.18" depth="0.04" color="#4338ca">
+              <a-text value="FORMA PALLINA" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+            <a-box id="vr-cycle-color" class="clickable" position="0.34 0.0 0.04" width="0.62" height="0.18" depth="0.04" color="#be123c">
+              <a-text value="CAMBIA COLORE" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+
+            <!-- Riga 3: Nastro, Punta e Sotto l'albero -->
+            <a-box id="vr-cycle-ribbon" class="clickable" position="-0.34 -0.22 0.04" width="0.62" height="0.18" depth="0.04" color="#0f766e">
+              <a-text value="NASTRO / PUNTA" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+            <a-box id="vr-add-base" class="clickable" position="0.34 -0.22 0.04" width="0.62" height="0.18" depth="0.04" color="#7e22ce">
+              <a-text value="+ REGALO / TRENO" align="center" font="exo2bold" color="#ffffff" width="1.35" position="0 0 0.025"></a-text>
+            </a-box>
+
+            <!-- Riga 4: Annulla -->
+            <a-box id="vr-undo-btn" class="clickable" position="0 -0.41 0.04" width="1.28" height="0.15" depth="0.04" color="#334155">
+              <a-text value="ANNULLA ULTIMA PALLINA" align="center" font="exo2bold" color="#fde047" width="1.4" position="0 0 0.025"></a-text>
+            </a-box>
+          </a-box>
+        </a-entity>
+
+        <!-- Abeti innevati decorativi sullo sfondo -->
+        <a-entity id="workshop-bg-trees"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <!-- =========================================================
+         MONDO 2: PARCO INNEVATO DELLA COMMUNITY
+         ========================================================= -->
+    <a-entity id="park-world" visible="false">
+      <!-- Grande distesa innevata -->
+      <a-circle rotation="-90 0 0" radius="55" mixin="snow-ground-mat"></a-circle>
+
+      <!-- Sentiero centrale in pietra/legno ghiacciato -->
+      <a-plane rotation="-90 0 0" position="0 0.02 -6" width="3.4" height="36" color="#cbd5e1" material="roughness: 0.85"></a-plane>
+
+      <!-- Arco luminoso d'ingresso al Parco -->
+      <a-entity position="0 0 2.5">
+        <a-cylinder position="-2.35 1.85 0" radius="0.13" height="3.7" color="#451a03"></a-cylinder>
+        <a-cylinder position="2.35 1.85 0" radius="0.13" height="3.7" color="#451a03"></a-cylinder>
+        <a-sphere position="-2.35 3.78 0" radius="0.18" color="#fbbf24" material="metalness: 0.8; roughness: 0.2"></a-sphere>
+        <a-sphere position="2.35 3.78 0" radius="0.18" color="#fbbf24" material="metalness: 0.8; roughness: 0.2"></a-sphere>
+        <!-- Cornice dorata insegna arco -->
+        <a-box position="0 3.72 0" width="5.2" height="0.72" depth="0.20" color="#d97706" material="metalness: 0.75; roughness: 0.25"></a-box>
+        <a-box position="0 3.72 0.02" width="5.0" height="0.58" depth="0.20" color="#064e3b">
+          <a-text value="PARCO INNEVATO DELLA COMMUNITY" align="center" font="exo2bold" color="#fef08a" width="5.2" position="0 0 0.11"></a-text>
+        </a-box>
+        <a-light type="point" color="#fde047" intensity="1.2" distance="10" position="0 3.2 0.5"></a-light>
+      </a-entity>
+
+      <!-- Cartello 3D nel parco per tornare al Laboratorio -->
+      <a-entity position="-2.55 0 2.2" rotation="0 25 0">
+        <a-cylinder position="0 0.72 0" radius="0.055" height="1.44" color="#451a03"></a-cylinder>
+        <a-box position="0 1.38 0" width="1.56" height="0.66" depth="0.07" color="#d97706" material="metalness: 0.75; roughness: 0.25"></a-box>
+        <a-box id="vr-btn-to-workshop" class="clickable" position="0 1.38 0.012" width="1.46" height="0.56" depth="0.07" color="#7f1d1d">
+          <a-text value="<- LABORATORIO\nCREA IL TUO ALBERO" align="center" baseline="center" font="exo2bold" color="#ffffff" width="2.1" line-height="54" position="0 0 0.042"></a-text>
+        </a-box>
+      </a-entity>
+
+      <!-- Contenitore dinamico degli Alberi della Community + Alberi salvati dall'utente -->
+      <a-entity id="park-trees-container"></a-entity>
+
+      <!-- Lampioni e decorazioni del Parco -->
+      <a-entity id="park-scenery-container"></a-entity>
+    </a-entity>
+  </a-scene>
+
+  <!-- =========================================================
+       MENÙ INIZIALE DI GIOCO (IDEALE PER ESPOSIZIONE / LOOP VISITATORI)
+       ========================================================= -->
+  <div id="main-menu-overlay" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-300">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-7 sm:p-8 text-center text-white border border-amber-400/35 shadow-2xl space-y-6">
+      <div class="space-y-2">
+        <div class="text-5xl mb-2">🎄❄️✨</div>
+        <h1 class="font-christmas text-3xl sm:text-4xl font-extrabold text-amber-300">Magico Natale VR</h1>
+        <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+          Crea e decora il tuo Albero di Natale in 3D e Realtà Virtuale, poi pubblicalo nel <strong class="text-amber-200">Parco Innevato</strong> condiviso online con tutti i visitatori!
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-3 max-w-xs mx-auto">
+        <button
+          onclick="startExperience('workshop')"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-base shadow-xl transition transform hover:scale-[1.02] flex items-center justify-center gap-2.5"
+        >
+          <span>🎨</span>
+          <span>Inizia a Decorare</span>
+        </button>
+
+        <button
+          onclick="startExperience('park')"
+          class="w-full py-3 px-6 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-white/15 text-amber-200 font-semibold text-sm shadow-lg transition flex items-center justify-center gap-2"
+        >
+          <span>🌲</span>
+          <span>Esplora il Parco (<span id="menu-park-count">0</span>)</span>
+        </button>
+
+        <button
+          onclick="openCreditsModal()"
+          class="w-full py-2.5 px-6 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-2"
+        >
+          <span>📜</span>
+          <span>Credits & Info</span>
+        </button>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 flex flex-col items-center justify-center gap-1.5 text-[11px] text-slate-400">
+        <div class="flex items-center justify-center gap-3">
+          <span>🥽 Compatibile Visori VR</span>
+          <span>•</span>
+          <span id="storage-mode-badge" class="text-amber-300 font-medium">💾 Memoria Locale Dispositivo</span>
+        </div>
+        <p id="storage-mode-hint" class="text-[10px] text-slate-400/90 max-w-sm leading-snug">
+          Gli alberi creati restano salvati su questo dispositivo/visore per i visitatori successivi (fino a chiusura o reset dei dati del browser).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CREDITS -->
+  <div id="credits-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-white border border-amber-400/30 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-christmas text-xl text-amber-300 font-bold">📜 Credits & Info Progetto</h2>
+        <button onclick="closeCreditsModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p><strong class="text-white">Magico Natale VR</strong> è un'esperienza interattiva WebVR realizzata con <strong class="text-amber-200">A-Frame</strong> e <strong class="text-amber-200">Three.js</strong>.</p>
+        <p>Ogni visitatore può personalizzare l'abete a 360°, scegliere palline, glitter, nastri, puntali e dolci tradizionali, e pubblicare la propria creazione nel <strong class="text-emerald-300">Parco Innevato</strong>.</p>
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-white/10 text-xs space-y-1 text-slate-300">
+          <div>• <strong>Motore 3D / WebXR:</strong> A-Frame 1.5.0</div>
+          <div>• <strong>Audio Invernale:</strong> Web Audio API Sintetizzatore</div>
+          <div>• <strong>Salvataggio:</strong> Memoria Locale sul visore (oppure Cloud gratuito con Firebase Spark)</div>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeCreditsModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+          Chiudi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       INTERFACCIA UTENTE (HUD SOVRAPPOSTO ELEGANTE E RESPONSIVE)
+       ========================================================= -->
+
+  <!-- Barra Superiore: Titolo, Cambio Modalità e Audio -->
+  <div class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Logo & Stato -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <button onclick="openMainMenu()" title="Torna al Menù Principale" class="text-2xl hover:scale-110 transition">🎄</button>
+      <div>
+        <h1 class="font-christmas text-lg sm:text-xl font-extrabold text-amber-300 leading-tight">Magico Natale VR</h1>
+        <p id="mode-subtitle" class="text-[11px] font-medium text-slate-300">Laboratorio di Decorazione</p>
+      </div>
+    </div>
+
+    <!-- Pulsanti Navigazione Principali e Controllo Musica -->
+    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+      <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+        <button
+          id="btn-audio-toggle"
+          onclick="toggleMusic()"
+          title="Attiva/Disattiva Suoni Invernali"
+          class="hover:bg-white/10 text-amber-200 px-2 py-1 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
+        >
+          <span id="audio-icon">❄️</span>
+          <span id="audio-label" class="hidden sm:inline">Suoni ON</span>
+        </button>
+        <input
+          id="music-volume-slider"
+          type="range"
+          min="0"
+          max="100"
+          value="55"
+          oninput="setMusicVolume(this.value)"
+          title="Volume Atmosfera Invernale"
+          class="w-14 sm:w-16 accent-amber-400 cursor-pointer"
+        />
+        <button
+          onclick="nextChristmasSong()"
+          title="Cambia Atmosfera / Melodia"
+          class="hover:bg-white/10 text-slate-200 px-1.5 py-1 rounded-lg text-xs transition"
+        >
+          ⏭️
+        </button>
+      </div>
+
+      <button
+        id="btn-menu-open"
+        onclick="openMainMenu()"
+        class="glass-panel hover:bg-slate-800/90 text-slate-200 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
+        title="Menù Principale"
+      >
+        <span>🏠</span>
+        <span class="hidden md:inline">Menù</span>
+      </button>
+
+      <button
+        id="btn-switch-workshop"
+        onclick="switchMode('workshop')"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg transition flex items-center gap-1.5 ring-2 ring-amber-300"
+      >
+        <span>🎨</span>
+        <span>Laboratorio</span>
+      </button>
+
+      <button
+        id="btn-switch-park"
+        onclick="switchMode('park')"
+        class="glass-panel hover:bg-slate-800/90 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5"
+      >
+        <span>🌲</span>
+        <span>Parco Innevato (<span id="park-count-badge">0</span>)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast / Notifica non invasiva (sostituisce alert) -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300">
+    <div class="glass-panel border-amber-400/50 text-amber-100 px-5 py-2.5 rounded-full text-sm font-medium shadow-2xl flex items-center gap-2">
+      <span id="toast-icon">✨</span>
+      <span id="toast-text">Messaggio</span>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PANNELLO CONTROLLI LABORATORIO (Visibile in modalità Workshop)
+       ========================================================= -->
+  <div id="workshop-ui" class="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:top-20 sm:left-3 sm:bottom-3 sm:w-[385px] z-20 flex flex-col justify-end sm:justify-start pointer-events-none">
+    
+    <!-- Barra Rotazione, Zoom + Azioni Rapide sopra il pannello -->
+    <div class="mx-3 mb-2 sm:mx-0 glass-panel rounded-2xl p-2.5 space-y-2 pointer-events-auto">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1">
+          <button onclick="rotateTree(-30)" class="bg-slate-800 hover:bg-slate-700 text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition" title="Ruota a sinistra">↺</button>
+          <input id="tree-rotation-slider" type="range" min="0" max="360" value="0" oninput="setTreeRotation(this.value)" class="w-16 sm:w-20 accent-amber-400 cursor-pointer" title="Ruota albero a 360°" />
+          <button onclick="rotateTree(30)" class="bg-slate-800 hover:bg-slate-700 text-white px-2 py-1.5 rounded-lg text-xs font-semibold transition" title="Ruota a destra">↻</button>
+        </div>
+
+        <!-- Controlli Zoom -->
+        <div class="flex items-center gap-1 bg-slate-900/70 px-2 py-1 rounded-lg border border-white/10">
+          <button onclick="adjustZoom(0.55)" class="text-slate-200 hover:text-amber-300 font-bold px-1 text-xs" title="Allontana (Zoom -)">🔍-</button>
+          <input id="zoom-slider" type="range" min="2.2" max="6.2" step="0.1" value="4.6" oninput="setCameraZoom(this.value)" class="w-12 sm:w-14 accent-sky-400 cursor-pointer" title="Zoom Camera" />
+          <button onclick="adjustZoom(-0.55)" class="text-slate-200 hover:text-amber-300 font-bold px-1 text-xs" title="Avvicina (Zoom +)">🔍+</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <button onclick="undoLastOrnament()" class="bg-slate-800 hover:bg-slate-700 text-amber-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Rimuovi ultima pallina">↩ Annulla</button>
+          <button onclick="resetWorkshopForNewVisitor()" class="bg-slate-800 hover:bg-slate-700 text-sky-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Pulisci albero per un nuovo visitatore">🔄 Nuovo</button>
+        </div>
+        <button onclick="openSaveModal()" class="bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-md transition">
+          💾 Salva nel Parco
+        </button>
+      </div>
+    </div>
+
+    <!-- Pannello Principale a Schede -->
+    <div class="glass-panel rounded-t-3xl sm:rounded-2xl flex flex-col max-h-[46vh] sm:max-h-[calc(100vh-175px)] pointer-events-auto overflow-hidden">
+      <!-- Schede Navigazione -->
+      <div class="grid grid-cols-4 border-b border-white/10 text-[11px] sm:text-xs font-bold shrink-0">
+        <button onclick="selectTab('tree')" id="tab-tree" class="py-2.5 px-1 text-center text-amber-300 border-b-2 border-amber-400 bg-white/5 transition">🌲 Albero</button>
+        <button onclick="selectTab('ornaments')" id="tab-ornaments" class="py-2.5 px-1 text-center text-slate-300 hover:text-white transition">🔮 Palline</button>
+        <button onclick="selectTab('ribbons')" id="tab-ribbons" class="py-2.5 px-1 text-center text-slate-300 hover:text-white transition">🎀 Nastri</button>
+        <button onclick="selectTab('base')" id="tab-base" class="py-2.5 px-1 text-center text-slate-300 hover:text-white transition">🎁 Sotto</button>
+      </div>
+
+      <!-- Contenuto Scorrevole delle Schede -->
+      <div class="p-3.5 overflow-y-auto space-y-3.5 text-xs text-white">
+        
+        <!-- SELETTORE COLORI GLOBALE (13 Colori) -->
+        <div class="bg-slate-900/60 p-2.5 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-semibold text-slate-300">Colore Attivo:</span>
+            <span id="selected-color-label" class="font-bold text-amber-300">Rosso</span>
+          </div>
+          <div id="color-swatches-grid" class="grid grid-cols-7 gap-2"></div>
+        </div>
+
+        <!-- TAB 1: ALBERO & PUNTA -->
+        <div id="panel-tree" class="space-y-3.5">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Tipo di Abete</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="setTreeType('normal')" id="btn-tree-normal" class="p-2.5 rounded-xl border border-amber-400 bg-emerald-950/60 text-left transition flex items-center gap-2">
+                <span class="text-xl">🌲</span>
+                <div>
+                  <div class="font-bold text-white">Normale</div>
+                  <div class="text-[10px] text-emerald-300">Verde classico</div>
+                </div>
+              </button>
+              <button onclick="setTreeType('snowy')" id="btn-tree-snowy" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2">
+                <span class="text-xl">❄️</span>
+                <div>
+                  <div class="font-bold text-white">Innevato</div>
+                  <div class="text-[10px] text-sky-300">Rami con neve</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Lucine sull'Albero</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setLightsMode('warm')" id="btn-lights-warm" class="py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-amber-200 text-left">✨ Calde Oro</button>
+              <button onclick="setLightsMode('cold')" id="btn-lights-cold" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-sky-200 text-left">❄️ Fredde Ghiaccio</button>
+              <button onclick="setLightsMode('multi')" id="btn-lights-multi" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-slate-300 text-left">🌈 Multicolor</button>
+              <button onclick="setLightsMode('off')" id="btn-lights-off" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-slate-300 text-left">🌑 Spente</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Punta sulla Cima (usa colore scelto sopra)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setTopperType('star')" id="btn-topper-star" class="py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-left">⭐ Stella Classica</button>
+              <button onclick="setTopperType('spire')" id="btn-topper-spire" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">🗼 Puntale a Guglia</button>
+              <button onclick="setTopperType('comet')" id="btn-topper-comet" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">☄️ Stella Cometa</button>
+              <button onclick="setTopperType('bow')" id="btn-topper-bow" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">🎀 Fiocco Gigante</button>
+              <button onclick="setTopperType('none')" id="btn-topper-none" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left col-span-2">🚫 Nessuna Punta</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PALLINE E ADDOBBI -->
+        <div id="panel-ornaments" class="hidden space-y-3.5">
+          <div class="bg-amber-500/10 border border-amber-400/30 rounded-xl p-2 text-[11px] text-amber-200">
+            👆 <strong>Tocca o clicca direttamente sui rami</strong> dell'albero 3D per appendere l'addobbo scelto!
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Forma Addobbo</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setOrnamentShape('sphere')" id="btn-shape-sphere" class="py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium">🔴 Normale</button>
+              <button onclick="setOrnamentShape('disc')" id="btn-shape-disc" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">🪩 Disco</button>
+              <button onclick="setOrnamentShape('star')" id="btn-shape-star" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">⭐ A Stella</button>
+              <button onclick="setOrnamentShape('bow')" id="btn-shape-bow" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">🎀 A Fiocco</button>
+              <button onclick="setOrnamentShape('heart')" id="btn-shape-heart" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">❤️ A Cuore</button>
+              <button onclick="setOrnamentShape('candycane')" id="btn-shape-candycane" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">🍭 Bastoncino</button>
+              <button onclick="toggleEraserMode()" id="btn-eraser-mode" class="py-2 px-2 rounded-lg border border-red-400/40 bg-red-950/40 text-red-200 font-medium col-span-3">🧹 Modalità Rimozione Addobbo</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Finitura Superficie</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setOrnamentFinish('glossy')" id="btn-finish-glossy" class="py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium">✨ Lucida</button>
+              <button onclick="setOrnamentFinish('matte')" id="btn-finish-matte" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">☁️ Opaca</button>
+              <button onclick="setOrnamentFinish('glitter')" id="btn-finish-glitter" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">💎 Glitter</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-slate-300">Addobbi appesi: <strong id="ornament-counter" class="text-white">0</strong></span>
+            <button onclick="clearAllOrnaments()" class="text-red-400 hover:text-red-300 underline text-[11px]">Svuota tutti gli addobbi</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: NASTRI E GHIRLANDE -->
+        <div id="panel-ribbons" class="hidden space-y-3.5">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Stile Nastro a Spirale (usa colore scelto sopra)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setRibbonType('none')" id="btn-ribbon-none" class="py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-left">🚫 Nessun Nastro</button>
+              <button onclick="setRibbonType('classic')" id="btn-ribbon-classic" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">🎗️ Fettuccia Fluida</button>
+              <button onclick="setRibbonType('pearls')" id="btn-ribbon-pearls" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">📿 Collana di Perle</button>
+              <button onclick="setRibbonType('double')" id="btn-ribbon-double" class="py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left">🌀 Doppia Spirale</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1.5">Finitura Nastro</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="setRibbonFinish('glossy')" id="btn-ribfinish-glossy" class="py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium">✨ Raso Lucido</button>
+              <button onclick="setRibbonFinish('matte')" id="btn-ribfinish-matte" class="py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium">🧶 Velluto Opaco</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SOTTO L'ALBERO (PANDORO, PANETTONE, REGALI) -->
+        <div id="panel-base" class="hidden space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-300">Oggetti intorno alla base (<span id="base-items-count">0</span>/8)</span>
+            <button onclick="clearBaseItems()" class="text-red-400 hover:text-red-300 underline text-[11px]">Rimuovi tutti</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="addBaseItem('pandoro')" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-left flex items-center gap-2 transition">
+              <span class="text-xl">⭐</span>
+              <div>
+                <div class="font-bold text-amber-200">Pandoro</div>
+                <div class="text-[10px] text-slate-400">Con zucchero a velo</div>
+              </div>
+            </button>
+
+            <button onclick="addBaseItem('panettone')" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-left flex items-center gap-2 transition">
+              <span class="text-xl">🧁</span>
+              <div>
+                <div class="font-bold text-amber-200">Panettone</div>
+                <div class="text-[10px] text-slate-400">Tradizionale con canditi</div>
+              </div>
+            </button>
+
+            <button onclick="addBaseItem('gift_box')" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-left flex items-center gap-2 transition">
+              <span class="text-xl">🎁</span>
+              <div>
+                <div class="font-bold text-white">Pacco Regalo</div>
+                <div class="text-[10px] text-slate-400">Usa colore selezionato</div>
+              </div>
+            </button>
+
+            <button onclick="addBaseItem('gift_cylinder')" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-left flex items-center gap-2 transition">
+              <span class="text-xl">🛢️</span>
+              <div>
+                <div class="font-bold text-white">Regalo Rotondo</div>
+                <div class="text-[10px] text-slate-400">Scatola cilindrica</div>
+              </div>
+            </button>
+
+            <button onclick="addBaseItem('train')" class="p-2.5 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-left flex items-center gap-2 transition col-span-2">
+              <span class="text-xl">🚂</span>
+              <div>
+                <div class="font-bold text-white">Trenino in Legno</div>
+                <div class="text-[10px] text-slate-400">Giocattolo classico sotto l'albero</div>
+              </div>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">Suggerimento: Puoi anche cliccare su un oggetto già messo sotto l'albero per rimuoverlo.</p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PANNELLO INFORMATIVO NEL PARCO INNEVATO (Visibile in modalità Park)
+       ========================================================= -->
+  <div id="park-ui" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-lg pointer-events-none">
+    <div class="glass-panel rounded-2xl p-4 pointer-events-auto text-white">
+      <div id="park-default-hint" class="text-center">
+        <p class="text-sm font-semibold text-amber-300">🌲 Esplora il Parco Innevato della Community</p>
+        <p class="text-xs text-slate-300 mt-1">Usa WASD / Frecce o il visore VR per passeggiare. Clicca su qualsiasi albero per vedere chi l'ha creato e lasciare un Cuore!</p>
+      </div>
+
+      <!-- Dettagli dell'albero cliccato nel parco -->
+      <div id="park-tree-card" class="hidden flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider text-amber-300 font-bold" id="park-card-badge">Albero della Community</span>
+          <h3 class="text-base font-bold text-white leading-tight" id="park-card-title">Titolo Albero</h3>
+          <p class="text-xs text-slate-300">Creato da <strong id="park-card-author" class="text-amber-200">Autore</strong> • <span id="park-card-date">Oggi</span></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="park-like-btn"
+            onclick="likeSelectedParkTree()"
+            class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white px-3.5 py-2.5 rounded-xl font-bold text-sm shadow-lg transition flex items-center gap-1.5"
+          >
+            <span>❤️</span>
+            <span id="park-card-likes">0</span>
+          </button>
+          <button
+            onclick="switchMode('workshop')"
+            class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2.5 rounded-xl font-bold text-xs shadow-lg transition"
+          >
+            + Crea il tuo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODALE SALVATAGGIO NEL PARCO INNEVATO
+       ========================================================= -->
+  <div id="save-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-white border border-amber-400/30 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-3xl">🎄</span>
+        <div>
+          <h2 class="font-christmas text-2xl text-amber-300">Esponi nel Parco Innevato</h2>
+          <p id="save-modal-storage-note" class="text-xs text-slate-300">Il tuo albero resterà esposto nel Parco su questo dispositivo/visore per tutta l'esposizione!</p>
+        </div>
+      </div>
+
+      <div class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Il tuo Nome o Nickname</label>
+          <input
+            id="input-author-name"
+            type="text"
+            maxlength="24"
+            placeholder="Es. Marco, ElfoMagico, Sofia..."
+            class="w-full bg-slate-900/90 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Nome del tuo Albero</label>
+          <input
+            id="input-tree-title"
+            type="text"
+            maxlength="32"
+            placeholder="Es. Sogno d'Inverno, Stella d'Oro..."
+            class="w-full bg-slate-900/90 border border-white/20 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 mt-6">
+        <button onclick="closeSaveModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+          Annulla
+        </button>
+        <button onclick="confirmSaveTree()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-bold shadow-lg transition flex items-center gap-1.5">
+          <span>✨</span>
+          <span>Pubblica nel Parco</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       LOGICA APPLICATIVA, GENERATORE GEOMETRIE 3D E AUDIO
+       ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, updateDoc, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* -----------------------------------------------------------
+       0. INIZIALIZZAZIONE CLOUD CONDIVISO (FIRESTORE)
+       ----------------------------------------------------------- */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const LOCAL_BACKUP_KEY = 'magico_natale_vr_trees_v1';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudTreesList = [];
+
+    function loadLocalBackupTrees() {
+      try {
+        const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalBackupTrees(list) {
+      try {
+        localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    async function initCloudStorage() {
+      // Carica subito eventuale archivio locale (utile anche su GitHub Pages senza backend)
+      cloudTreesList = loadLocalBackupTrees();
+      updateParkBadges(cloudTreesList.length);
+
+      try {
+        // Puoi incollare qui la tua config Firebase gratuita quando pubblichi su GitHub Pages!
+        const customPublicFirebaseConfig = null;
+        const activeConfig = typeof __firebase_config !== 'undefined'
+          ? JSON.parse(__firebase_config)
+          : customPublicFirebaseConfig;
+
+        if (!activeConfig) return;
+        const app = initializeApp(activeConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (!user || !db) return;
+          updateStorageModeUI(true);
+          const treesRef = collection(db, 'artifacts', appId, 'public', 'data', 'christmas_trees');
+          onSnapshot(treesRef, (snapshot) => {
+            const loaded = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              let parsedCfg = null;
+              try {
+                parsedCfg = JSON.parse(data.configJson || '{}');
+              } catch (e) {}
+              if (parsedCfg && parsedCfg.type) {
+                loaded.push({
+                  id: docSnap.id,
+                  author: data.author || 'Visitatore',
+                  title: data.title || 'Albero di Natale',
+                  date: data.date || 'Oggi',
+                  createdAt: data.createdAt || 0,
+                  likes: data.likes || 0,
+                  config: parsedCfg
+                });
+              }
+            });
+            loaded.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            cloudTreesList = loaded;
+            saveLocalBackupTrees(cloudTreesList);
+            updateParkBadges(cloudTreesList.length);
+            if (currentMode === 'park') {
+              renderParkWorld();
+            }
+          }, (err) => {
+            console.error('Errore sincronizzazione parco:', err);
+          });
+        });
+      } catch (err) {
+        console.warn('Modalità locale attiva:', err);
+      }
+    }
+
+    function updateParkBadges(count) {
+      const b1 = document.getElementById('park-count-badge');
+      const b2 = document.getElementById('menu-park-count');
+      if (b1) b1.textContent = count;
+      if (b2) b2.textContent = count;
+    }
+
+    function updateStorageModeUI(isCloudActive) {
+      const badge = document.getElementById('storage-mode-badge');
+      const hint = document.getElementById('storage-mode-hint');
+      const modalNote = document.getElementById('save-modal-storage-note');
+      if (isCloudActive) {
+        if (badge) badge.textContent = '☁️ Cloud Online Attivo';
+        if (hint) hint.textContent = 'Gli alberi sono sincronizzati sul Cloud online e visibili a tutti i visitatori.';
+        if (modalNote) modalNote.textContent = 'Il tuo albero verrà salvato sul Cloud e sarà visibile a tutti nel Parco!';
+      } else {
+        if (badge) badge.textContent = '💾 Memoria Locale Dispositivo';
+        if (hint) hint.textContent = 'Gli alberi creati restano salvati su questo dispositivo/visore per i visitatori successivi (fino a chiusura o reset dei dati del browser).';
+        if (modalNote) modalNote.textContent = 'Il tuo albero resterà esposto nel Parco su questo dispositivo/visore fino alla chiusura/pulizia del browser!';
+      }
+    }
+
+    /* -----------------------------------------------------------
+       1. COMPONENTE A-FRAME PER LA NEVE CHE CADE DOLCEMENTE
+       ----------------------------------------------------------- */
+    if (typeof AFRAME !== 'undefined' && !AFRAME.components['snow-fall']) {
+      AFRAME.registerComponent('snow-fall', {
+        schema: {
+          count: { type: 'number', default: 400 },
+          area: { type: 'number', default: 40 },
+          height: { type: 'number', default: 20 }
+        },
+        init: function () {
+          const count = this.data.count;
+          const area = this.data.area;
+          const height = this.data.height;
+          const geometry = new THREE.BufferGeometry();
+          const positions = new Float32Array(count * 3);
+          this.velocities = new Float32Array(count);
+
+          for (let i = 0; i < count; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * area;
+            positions[i * 3 + 1] = Math.random() * height;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * area;
+            this.velocities[i] = 0.015 + Math.random() * 0.025;
+          }
+
+          geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          const material = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.14,
+            transparent: true,
+            opacity: 0.85
+          });
+          this.points = new THREE.Points(geometry, material);
+          this.el.setObject3D('mesh', this.points);
+        },
+        tick: function (time, delta) {
+          if (!this.points) return;
+          const positions = this.points.geometry.attributes.position.array;
+          const count = this.data.count;
+          const height = this.data.height;
+          const factor = (delta || 16) / 16.6;
+
+          for (let i = 0; i < count; i++) {
+            positions[i * 3 + 1] -= this.velocities[i] * factor;
+            positions[i * 3] += Math.sin(time * 0.001 + i) * 0.003 * factor;
+            if (positions[i * 3 + 1] < 0) {
+              positions[i * 3 + 1] = height;
+            }
+          }
+          this.points.geometry.attributes.position.needsUpdate = true;
+        }
+      });
+    }
+
+    /* -----------------------------------------------------------
+       2. SINTETIZZATORE SONORO INVERNALE & FIOCCHI DI NEVE (WEB AUDIO API)
+       ----------------------------------------------------------- */
+    let audioCtx = null;
+    let masterGainNode = null;
+    let reverbNode = null;
+    let musicPlaying = false;
+    let musicStartedOnce = false;
+    let musicVolume = 0.55;
+    let currentSongIndex = 0;
+    let musicStepTimer = null;
+    let musicStepIdx = 0;
+
+    const WINTER_TRACKS = [
+      {
+        name: 'Neve Soffice & Arpa Invernale',
+        tempoMs: 560,
+        notes: [
+          { f: 523.25, b: 196.00 }, { f: 659.25, b: null },   { f: 783.99, b: null },   { f: 987.77, b: null },
+          { f: 1046.50, b: 164.81 }, { f: 783.99, b: null },  { f: 659.25, b: null },   { f: 587.33, b: null },
+          { f: 659.25, b: 174.61 }, { f: 783.99, b: null },   { f: 880.00, b: null },   { f: 1046.50, b: null },
+          { f: 783.99, b: 196.00 }, { f: 659.25, b: null },   { f: 587.33, b: null },   { f: 523.25, b: null }
+        ]
+      },
+      {
+        name: 'Astro del Ciel (Carillon)',
+        tempoMs: 620,
+        notes: [
+          { f: 392.00, b: 130.81 }, { f: 440.00, b: null },   { f: 392.00, b: null },   { f: 329.63, b: 164.81 },
+          { f: 392.00, b: 130.81 }, { f: 440.00, b: null },   { f: 392.00, b: null },   { f: 329.63, b: 164.81 },
+          { f: 587.33, b: 196.00 }, { f: 587.33, b: null },   { f: 493.88, b: null },   { f: 523.25, b: 130.81 },
+          { f: 523.25, b: null },   { f: 392.00, b: null },   { f: null, b: null },     { f: null, b: null }
+        ]
+      },
+      {
+        name: 'Valzer dei Fiocchi di Neve',
+        tempoMs: 520,
+        notes: [
+          { f: 659.25, b: 164.81 }, { f: 783.99, b: null },   { f: 987.77, b: null },
+          { f: 880.00, b: 146.83 }, { f: 783.99, b: null },   { f: 659.25, b: null },
+          { f: 587.33, b: 130.81 }, { f: 659.25, b: null },   { f: 783.99, b: null },
+          { f: 659.25, b: 196.00 }, { f: 523.25, b: null },   { f: null, b: null }
+        ]
+      }
+    ];
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.setValueAtTime(musicVolume * 0.42, audioCtx.currentTime);
+
+        // Riverbero ambientale morbido
+        const sampleRate = audioCtx.sampleRate;
+        const length = sampleRate * 2.2;
+        const impulse = audioCtx.createBuffer(2, length, sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.6);
+          }
+        }
+        reverbNode = audioCtx.createConvolver();
+        reverbNode.buffer = impulse;
+
+        const wetGain = audioCtx.createGain();
+        wetGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+        reverbNode.connect(wetGain);
+        wetGain.connect(masterGainNode);
+
+        masterGainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBellSound(freq, duration = 0.4, isSnowSparkle = false) {
+      try {
+        ensureAudioContext();
+        if (!audioCtx || !masterGainNode) return;
+        const now = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isSnowSparkle ? 2100 : 2800, now);
+
+        const peak = isSnowSparkle ? 0.06 : 0.16;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGainNode);
+        if (reverbNode) gain.connect(reverbNode);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+      } catch (e) {}
+    }
+
+    function playWarmPadNote(freq, duration = 2.2) {
+      try {
+        ensureAudioContext();
+        if (!audioCtx || !masterGainNode) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(masterGainNode);
+        if (reverbNode) gain.connect(reverbNode);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+      } catch (e) {}
+    }
+
+    function playMagicSaveSound() {
+      [523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {
+        setTimeout(() => playBellSound(f, 0.55), idx * 95);
+      });
+    }
+
+    function startMusicLoop() {
+      stopMusicLoop();
+      musicPlaying = true;
+      updateAudioUI();
+
+      const scheduleNext = () => {
+        if (!musicPlaying) return;
+        const track = WINTER_TRACKS[currentSongIndex % WINTER_TRACKS.length];
+        const step = track.notes[musicStepIdx % track.notes.length];
+
+        if (step.b) {
+          playWarmPadNote(step.b, 2.3);
+        }
+        if (step.f) {
+          playBellSound(step.f, 0.95, false);
+        }
+        // Scintillio cristallino casuale dei fiocchi di neve
+        if (Math.random() < 0.32) {
+          const sparkleNotes = [1174.66, 1318.51, 1567.98, 1760.00];
+          const sf = sparkleNotes[Math.floor(Math.random() * sparkleNotes.length)];
+          setTimeout(() => playBellSound(sf, 0.65, true), 160);
+        }
+
+        musicStepIdx++;
+        musicStepTimer = setTimeout(scheduleNext, track.tempoMs);
+      };
+
+      scheduleNext();
+    }
+
+    function stopMusicLoop() {
+      musicPlaying = false;
+      if (musicStepTimer) {
+        clearTimeout(musicStepTimer);
+        musicStepTimer = null;
+      }
+      updateAudioUI();
+    }
+
+    function updateAudioUI() {
+      const icon = document.getElementById('audio-icon');
+      const label = document.getElementById('audio-label');
+      if (icon) icon.textContent = musicPlaying ? '❄️' : '🔇';
+      if (label) label.textContent = musicPlaying ? 'Suoni ON' : 'Suoni OFF';
+    }
+
+    function toggleMusic() {
+      ensureAudioContext();
+      if (musicPlaying) {
+        stopMusicLoop();
+      } else {
+        startMusicLoop();
+      }
+    }
+
+    function setMusicVolume(val) {
+      musicVolume = Number(val) / 100;
+      if (masterGainNode && audioCtx) {
+        masterGainNode.gain.setValueAtTime(musicVolume * 0.42, audioCtx.currentTime);
+      }
+    }
+
+    function nextChristmasSong() {
+      currentSongIndex = (currentSongIndex + 1) % WINTER_TRACKS.length;
+      musicStepIdx = 0;
+      ensureAudioContext();
+      if (!musicPlaying) {
+        startMusicLoop();
+      }
+      showToast(`Melodia: ${WINTER_TRACKS[currentSongIndex].name}`, '🎵');
+    }
+
+    function handleFirstUserInteraction() {
+      if (musicStartedOnce) return;
+      musicStartedOnce = true;
+      ensureAudioContext();
+      startMusicLoop();
+    }
+
+    /* -----------------------------------------------------------
+       3. PALETTE COLORI, STATO DELL'ALBERO E SLOT BASE
+       ----------------------------------------------------------- */
+    const COLOR_PALETTE = [
+      { id: 'red', name: 'Rosso', hex: '#dc2626' },
+      { id: 'gold', name: 'Oro', hex: '#eab308' },
+      { id: 'silver', name: 'Argento', hex: '#cbd5e1' },
+      { id: 'blue', name: 'Blu', hex: '#2563eb' },
+      { id: 'darkgreen', name: 'Verde Scuro', hex: '#14532d' },
+      { id: 'purple', name: 'Viola', hex: '#9333ea' },
+      { id: 'darkpurple', name: 'Viola Scuro', hex: '#4c1d95' },
+      { id: 'orange', name: 'Arancione', hex: '#ea580c' },
+      { id: 'black', name: 'Nero', hex: '#1e293b' },
+      { id: 'pink', name: 'Rosa', hex: '#f472b6' },
+      { id: 'fuchsia', name: 'Fucsia', hex: '#db2777' },
+      { id: 'lightblue', name: 'Azzurro', hex: '#38bdf8' },
+      { id: 'bronze', name: 'Bronzo', hex: '#b45309' }
+    ];
+
+    const BASE_SLOTS = [
+      { x: -0.62, z: 0.65, rotY: 25 },
+      { x: 0.65, z: 0.62, rotY: -30 },
+      { x: 0.0, z: 0.85, rotY: 0 },
+      { x: -0.82, z: 0.05, rotY: 80 },
+      { x: 0.82, z: -0.05, rotY: -75 },
+      { x: -0.58, z: -0.65, rotY: 140 },
+      { x: 0.58, z: -0.65, rotY: -145 },
+      { x: 0.0, z: -0.84, rotY: 180 }
+    ];
+
+    let currentMode = 'workshop';
+    let treeRotationY = 0;
+    let cameraZoomDistance = 4.6;
+
+    const toolState = {
+      selectedColor: COLOR_PALETTE[0],
+      ornamentShape: 'sphere',
+      ornamentFinish: 'glossy',
+      eraserMode: false
+    };
+
+    const currentTreeConfig = {
+      type: 'normal',
+      lights: 'warm',
+      topper: { type: 'star', color: '#FFD700' },
+      ribbon: { type: 'none', color: '#FFD700', finish: 'glossy' },
+      ornaments: [],
+      baseItems: []
+    };
+
+    /* -----------------------------------------------------------
+       4. GENERATORE MATERIALI E GEOMETRIE PALLINE 3D
+       ----------------------------------------------------------- */
+    function getMaterialProps(finish, hexColor) {
+      if (finish === 'glossy') {
+        return `color: ${hexColor}; metalness: 0.72; roughness: 0.16; emissive: ${hexColor}; emissiveIntensity: 0.12`;
+      } else if (finish === 'glitter') {
+        return `color: ${hexColor}; metalness: 0.55; roughness: 0.35; emissive: ${hexColor}; emissiveIntensity: 0.28`;
+      }
+      return `color: ${hexColor}; metalness: 0.06; roughness: 0.86`;
+    }
+
+    function createOrnamentEntity(orn, interactive = false) {
+      const wrapper = document.createElement('a-entity');
+      wrapper.setAttribute('position', `${orn.pos.x} ${orn.pos.y} ${orn.pos.z}`);
+      wrapper.setAttribute('rotation', `0 ${orn.rotY || 0} 0`);
+
+      const matStr = getMaterialProps(orn.finish, orn.color);
+
+      // Gancetto metallico superiore
+      const cap = document.createElement('a-cylinder');
+      cap.setAttribute('radius', '0.015');
+      cap.setAttribute('height', '0.025');
+      cap.setAttribute('position', '0 0.075 0');
+      cap.setAttribute('material', 'color: #ffd700; metalness: 0.85; roughness: 0.2');
+      wrapper.appendChild(cap);
+
+      if (orn.shape === 'sphere') {
+        const sphere = document.createElement('a-sphere');
+        sphere.setAttribute('radius', '0.072');
+        sphere.setAttribute('material', matStr);
+        if (interactive) sphere.classList.add('clickable');
+        wrapper.appendChild(sphere);
+
+      } else if (orn.shape === 'disc') {
+        // Sfera disco specchiata sfaccettata con tasselli 3D riflettenti
+        const core = document.createElement('a-icosahedron');
+        core.setAttribute('radius', '0.074');
+        core.setAttribute('detail', '1');
+        core.setAttribute('material', `color: ${orn.color}; metalness: 0.95; roughness: 0.06; flatShading: true`);
+        if (interactive) core.classList.add('clickable');
+        wrapper.appendChild(core);
+
+        const rings = [-0.045, 0, 0.045];
+        rings.forEach((ry, rIdx) => {
+          const ringRadius = Math.sqrt(Math.max(0.001, 0.075 * 0.075 - ry * ry));
+          const tilesCount = rIdx === 1 ? 10 : 7;
+          for (let t = 0; t < tilesCount; t++) {
+            const ang = (t / tilesCount) * Math.PI * 2;
+            const tile = document.createElement('a-box');
+            tile.setAttribute('width', '0.022');
+            tile.setAttribute('height', '0.022');
+            tile.setAttribute('depth', '0.008');
+            tile.setAttribute('position', `${Math.cos(ang) * ringRadius} ${ry} ${Math.sin(ang) * ringRadius}`);
+            tile.setAttribute('rotation', `0 ${-ang * 180 / Math.PI + 90} 0`);
+            const isBright = (t + rIdx) % 2 === 0;
+            tile.setAttribute('material', `color: ${isBright ? '#ffffff' : orn.color}; metalness: 1.0; roughness: 0.04; emissive: #ffffff; emissiveIntensity: ${isBright ? 0.45 : 0.15}`);
+            wrapper.appendChild(tile);
+          }
+        });
+
+      } else if (orn.shape === 'star') {
+        for (let p = 0; p < 5; p++) {
+          const spike = document.createElement('a-cone');
+          const ang = p * 72;
+          spike.setAttribute('radius-bottom', '0.032');
+          spike.setAttribute('height', '0.11');
+          spike.setAttribute('rotation', `0 0 ${ang}`);
+          spike.setAttribute('position', `${-Math.sin(ang * Math.PI / 180) * 0.04} ${Math.cos(ang * Math.PI / 180) * 0.04} 0`);
+          spike.setAttribute('material', matStr);
+          if (interactive) spike.classList.add('clickable');
+          wrapper.appendChild(spike);
+        }
+
+      } else if (orn.shape === 'bow') {
+        const knot = document.createElement('a-sphere');
+        knot.setAttribute('radius', '0.026');
+        knot.setAttribute('material', matStr);
+        if (interactive) knot.classList.add('clickable');
+        wrapper.appendChild(knot);
+
+        const leftWing = document.createElement('a-cone');
+        leftWing.setAttribute('radius-bottom', '0.048');
+        leftWing.setAttribute('height', '0.09');
+        leftWing.setAttribute('position', '-0.048 0.01 0');
+        leftWing.setAttribute('rotation', '0 0 -75');
+        leftWing.setAttribute('material', matStr);
+        if (interactive) leftWing.classList.add('clickable');
+        wrapper.appendChild(leftWing);
+
+        const rightWing = document.createElement('a-cone');
+        rightWing.setAttribute('radius-bottom', '0.048');
+        rightWing.setAttribute('height', '0.09');
+        rightWing.setAttribute('position', '0.048 0.01 0');
+        rightWing.setAttribute('rotation', '0 0 75');
+        rightWing.setAttribute('material', matStr);
+        if (interactive) rightWing.classList.add('clickable');
+        wrapper.appendChild(rightWing);
+
+      } else if (orn.shape === 'heart') {
+        const lobeL = document.createElement('a-sphere');
+        lobeL.setAttribute('radius', '0.042');
+        lobeL.setAttribute('position', '-0.026 0.02 0');
+        lobeL.setAttribute('material', matStr);
+        if (interactive) lobeL.classList.add('clickable');
+        wrapper.appendChild(lobeL);
+
+        const lobeR = document.createElement('a-sphere');
+        lobeR.setAttribute('radius', '0.042');
+        lobeR.setAttribute('position', '0.026 0.02 0');
+        lobeR.setAttribute('material', matStr);
+        if (interactive) lobeR.classList.add('clickable');
+        wrapper.appendChild(lobeR);
+
+        const bottomTip = document.createElement('a-cone');
+        bottomTip.setAttribute('radius-bottom', '0.062');
+        bottomTip.setAttribute('height', '0.095');
+        bottomTip.setAttribute('position', '0 -0.026 0');
+        bottomTip.setAttribute('rotation', '0 0 180');
+        bottomTip.setAttribute('material', matStr);
+        if (interactive) bottomTip.classList.add('clickable');
+        wrapper.appendChild(bottomTip);
+
+      } else if (orn.shape === 'candycane') {
+        // Bastoncino di zucchero a righe bianche e del colore scelto
+        const caneGroup = document.createElement('a-entity');
+        caneGroup.setAttribute('rotation', '0 0 -15');
+
+        for (let s = 0; s < 5; s++) {
+          const seg = document.createElement('a-cylinder');
+          seg.setAttribute('radius', '0.016');
+          seg.setAttribute('height', '0.024');
+          seg.setAttribute('position', `0 ${-0.05 + s * 0.024} 0`);
+          seg.setAttribute('material', s % 2 === 0 ? matStr : 'color: #ffffff; roughness: 0.25');
+          if (interactive) seg.classList.add('clickable');
+          caneGroup.appendChild(seg);
+        }
+
+        const hook = document.createElement('a-torus');
+        hook.setAttribute('radius', '0.028');
+        hook.setAttribute('radius-tubular', '0.015');
+        hook.setAttribute('arc', '180');
+        hook.setAttribute('position', '0.028 0.06 0');
+        hook.setAttribute('material', matStr);
+        if (interactive) hook.classList.add('clickable');
+        caneGroup.appendChild(hook);
+
+        wrapper.appendChild(caneGroup);
+      }
+
+      // Particelle Glitter 3D luminose attorno all'addobbo
+      if (orn.finish === 'glitter') {
+        const glitterHalo = document.createElement('a-entity');
+        glitterHalo.setAttribute('animation', 'property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear');
+        for (let g = 0; g < 14; g++) {
+          const phi = Math.acos(1 - 2 * (g + 0.5) / 14);
+          const theta = Math.PI * (1 + Math.sqrt(5)) * g;
+          const r = 0.082;
+          const speck = document.createElement('a-octahedron');
+          speck.setAttribute('radius', '0.011');
+          speck.setAttribute('position', `${(r * Math.sin(phi) * Math.cos(theta)).toFixed(3)} ${(r * Math.cos(phi)).toFixed(3)} ${(r * Math.sin(phi) * Math.sin(theta)).toFixed(3)}`);
+          speck.setAttribute('material', 'color: #ffffff; emissive: #fef08a; emissiveIntensity: 1.4; metalness: 1; roughness: 0.05');
+          glitterHalo.appendChild(speck);
+        }
+        wrapper.appendChild(glitterHalo);
+      }
+
+      if (interactive) {
+        wrapper.addEventListener('click', (evt) => {
+          evt.stopPropagation();
+          if (toolState.eraserMode) {
+            removeOrnamentById(orn.id);
+          } else {
+            showToast('Attiva "Modalità Rimozione" per togliere un addobbo, oppure clicca sui rami!', '💡');
+          }
+        });
+      }
+
+      return wrapper;
+    }
+
+    // Crea un oggetto sotto l'albero (Pandoro, Panettone, Regali, Trenino)
+    function createBaseItemEntity(item, slotIndex, interactive = false) {
+      const slot = BASE_SLOTS[slotIndex % BASE_SLOTS.length];
+      const entity = document.createElement('a-entity');
+      entity.setAttribute('position', `${slot.x} 0 ${slot.z}`);
+      entity.setAttribute('rotation', `0 ${slot.rotY} 0`);
+      entity.dataset.baseItemId = item.id;
+
+      if (item.type === 'pandoro') {
+        // PANDORO: Forma a stella a 8 punte (due prismi ruotati di 45°) + zucchero a velo sulla cima
+        const plate = document.createElement('a-cylinder');
+        plate.setAttribute('radius', '0.21');
+        plate.setAttribute('height', '0.015');
+        plate.setAttribute('position', '0 0.008 0');
+        plate.setAttribute('color', '#f8fafc');
+        entity.appendChild(plate);
+
+        for (let r = 0; r < 2; r++) {
+          const body = document.createElement('a-cone');
+          body.setAttribute('segments-radial', '4');
+          body.setAttribute('radius-bottom', '0.17');
+          body.setAttribute('radius-top', '0.085');
+          body.setAttribute('height', '0.28');
+          body.setAttribute('position', '0 0.15 0');
+          body.setAttribute('rotation', `0 ${r * 45} 0`);
+          body.setAttribute('color', '#d97706');
+          body.setAttribute('material', 'roughness: 0.75');
+          if (interactive) body.classList.add('clickable');
+          entity.appendChild(body);
+        }
+        // Zucchero a velo bianco sulla cima
+        for (let r = 0; r < 2; r++) {
+          const sugar = document.createElement('a-cone');
+          sugar.setAttribute('segments-radial', '4');
+          sugar.setAttribute('radius-bottom', '0.125');
+          sugar.setAttribute('radius-top', '0.083');
+          sugar.setAttribute('height', '0.11');
+          sugar.setAttribute('position', '0 0.242 0');
+          sugar.setAttribute('rotation', `0 ${r * 45} 0`);
+          sugar.setAttribute('color', '#ffffff');
+          sugar.setAttribute('material', 'roughness: 0.95');
+          entity.appendChild(sugar);
+        }
+
+      } else if (item.type === 'panettone') {
+        // PANETTONE: Pirottino marrone scuro + cupola dorata + uvetta/canditi
+        const plate = document.createElement('a-cylinder');
+        plate.setAttribute('radius', '0.21');
+        plate.setAttribute('height', '0.015');
+        plate.setAttribute('position', '0 0.008 0');
+        plate.setAttribute('color', '#fef3c7');
+        entity.appendChild(plate);
+
+        const paperBase = document.createElement('a-cylinder');
+        paperBase.setAttribute('radius', '0.155');
+        paperBase.setAttribute('height', '0.17');
+        paperBase.setAttribute('position', '0 0.095 0');
+        paperBase.setAttribute('color', '#451a03');
+        paperBase.setAttribute('material', 'roughness: 0.85');
+        if (interactive) paperBase.classList.add('clickable');
+        entity.appendChild(paperBase);
+
+        const dome = document.createElement('a-sphere');
+        dome.setAttribute('radius', '0.155');
+        dome.setAttribute('position', '0 0.18 0');
+        dome.setAttribute('scale', '1 0.65 1');
+        dome.setAttribute('color', '#b45309');
+        dome.setAttribute('material', 'roughness: 0.65');
+        if (interactive) dome.classList.add('clickable');
+        entity.appendChild(dome);
+
+        // Canditi e uvetta sulla cupola
+        const canditiColors = ['#dc2626', '#16a34a', '#eab308', '#3e1f0d'];
+        for (let c = 0; c < 8; c++) {
+          const ang = (c / 8) * Math.PI * 2;
+          const dot = document.createElement('a-sphere');
+          dot.setAttribute('radius', '0.014');
+          dot.setAttribute('position', `${Math.cos(ang) * 0.09} 0.255 ${Math.sin(ang) * 0.09}`);
+          dot.setAttribute('color', canditiColors[c % canditiColors.length]);
+          entity.appendChild(dot);
+        }
+
+      } else if (item.type === 'gift_box') {
+        // PACCO REGALO QUADRATO con nastro dorato/bianco a croce
+        const box = document.createElement('a-box');
+        box.setAttribute('width', '0.32');
+        box.setAttribute('height', '0.26');
+        box.setAttribute('depth', '0.32');
+        box.setAttribute('position', '0 0.13 0');
+        box.setAttribute('material', getMaterialProps('glossy', item.color));
+        if (interactive) box.classList.add('clickable');
+        entity.appendChild(box);
+
+        const rib1 = document.createElement('a-box');
+        rib1.setAttribute('width', '0.33');
+        rib1.setAttribute('height', '0.266');
+        rib1.setAttribute('depth', '0.05');
+        rib1.setAttribute('position', '0 0.13 0');
+        rib1.setAttribute('material', 'color: #ffd700; metalness: 0.7; roughness: 0.2');
+        entity.appendChild(rib1);
+
+        const rib2 = document.createElement('a-box');
+        rib2.setAttribute('width', '0.05');
+        rib2.setAttribute('height', '0.266');
+        rib2.setAttribute('depth', '0.33');
+        rib2.setAttribute('position', '0 0.13 0');
+        rib2.setAttribute('material', 'color: #ffd700; metalness: 0.7; roughness: 0.2');
+        entity.appendChild(rib2);
+
+        const bow = document.createElement('a-torus');
+        bow.setAttribute('position', '0 0.275 0');
+        bow.setAttribute('radius', '0.045');
+        bow.setAttribute('radius-tubular', '0.014');
+        bow.setAttribute('material', 'color: #ffd700; metalness: 0.7');
+        entity.appendChild(bow);
+
+      } else if (item.type === 'gift_cylinder') {
+        // PACCO REGALO CILINDRICO
+        const cyl = document.createElement('a-cylinder');
+        cyl.setAttribute('radius', '0.16');
+        cyl.setAttribute('height', '0.28');
+        cyl.setAttribute('position', '0 0.14 0');
+        cyl.setAttribute('material', getMaterialProps('glossy', item.color));
+        if (interactive) cyl.classList.add('clickable');
+        entity.appendChild(cyl);
+
+        const lid = document.createElement('a-cylinder');
+        lid.setAttribute('radius', '0.17');
+        lid.setAttribute('height', '0.04');
+        lid.setAttribute('position', '0 0.27 0');
+        lid.setAttribute('material', 'color: #f8fafc; roughness: 0.3');
+        entity.appendChild(lid);
+
+      } else if (item.type === 'train') {
+        // TRENINO ANIMATO CHE GIRA INTORNO ALL'ALBERO SU BINARIO CIRCOLARE!
+        entity.setAttribute('position', '0 0 0');
+        entity.setAttribute('rotation', '0 0 0');
+
+        const trackRing = document.createElement('a-torus');
+        trackRing.setAttribute('position', '0 0.02 0');
+        trackRing.setAttribute('rotation', '90 0 0');
+        trackRing.setAttribute('radius', '1.12');
+        trackRing.setAttribute('radius-tubular', '0.016');
+        trackRing.setAttribute('color', '#78350f');
+        trackRing.setAttribute('material', 'roughness: 0.7');
+        entity.appendChild(trackRing);
+
+        const orbitPivot = document.createElement('a-entity');
+        orbitPivot.setAttribute('animation', 'property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 11000; easing: linear');
+
+        const locoGroup = document.createElement('a-entity');
+        locoGroup.setAttribute('position', '1.12 0 0');
+
+        const body = document.createElement('a-box');
+        body.setAttribute('width', '0.15');
+        body.setAttribute('height', '0.11');
+        body.setAttribute('depth', '0.32');
+        body.setAttribute('position', '0 0.08 0');
+        body.setAttribute('color', '#dc2626');
+        if (interactive) body.classList.add('clickable');
+        locoGroup.appendChild(body);
+
+        const cabin = document.createElement('a-box');
+        cabin.setAttribute('width', '0.14');
+        cabin.setAttribute('height', '0.13');
+        cabin.setAttribute('depth', '0.13');
+        cabin.setAttribute('position', '0 0.17 -0.08');
+        cabin.setAttribute('color', '#15803d');
+        if (interactive) cabin.classList.add('clickable');
+        locoGroup.appendChild(cabin);
+
+        const chimney = document.createElement('a-cylinder');
+        chimney.setAttribute('radius', '0.026');
+        chimney.setAttribute('height', '0.09');
+        chimney.setAttribute('position', '0 0.17 0.09');
+        chimney.setAttribute('color', '#facc15');
+        locoGroup.appendChild(chimney);
+
+        const wagon = document.createElement('a-box');
+        wagon.setAttribute('width', '0.13');
+        wagon.setAttribute('height', '0.09');
+        wagon.setAttribute('depth', '0.22');
+        wagon.setAttribute('position', '-0.05 0.07 -0.34');
+        wagon.setAttribute('rotation', '0 16 0');
+        wagon.setAttribute('color', '#1d4ed8');
+        if (interactive) wagon.classList.add('clickable');
+        locoGroup.appendChild(wagon);
+
+        const giftInWagon = document.createElement('a-box');
+        giftInWagon.setAttribute('width', '0.09');
+        giftInWagon.setAttribute('height', '0.08');
+        giftInWagon.setAttribute('depth', '0.09');
+        giftInWagon.setAttribute('position', '-0.05 0.14 -0.34');
+        giftInWagon.setAttribute('rotation', '0 16 0');
+        giftInWagon.setAttribute('color', '#fbbf24');
+        locoGroup.appendChild(giftInWagon);
+
+        orbitPivot.appendChild(locoGroup);
+        entity.appendChild(orbitPivot);
+      }
+
+      if (interactive) {
+        entity.addEventListener('click', (evt) => {
+          evt.stopPropagation();
+          removeBaseItemById(item.id);
+        });
+      }
+
+      return entity;
+    }
+
+    // Costruisce una spirale continua fluida 3D (TubeGeometry) per i nastri
+    function createSpiralRibbonMesh(colorHex, finish, turns = 4.2, phaseOffset = 0, tubeRadius = 0.034, flattenY = false) {
+      const points = [];
+      const totalPts = 90;
+      for (let i = 0; i <= totalPts; i++) {
+        const frac = i / totalPts;
+        const y = 0.50 + frac * 2.55;
+        const maxR = (1.26 * (1 - frac * 0.89)) + 0.035;
+        const angle = frac * Math.PI * 2 * turns + phaseOffset;
+        points.push(new THREE.Vector3(Math.cos(angle) * maxR, y, Math.sin(angle) * maxR));
+      }
+      const curve = new THREE.CatmullRomCurve3(points);
+      const geometry = new THREE.TubeGeometry(curve, 110, tubeRadius, 8, false);
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex),
+        metalness: finish === 'glossy' ? 0.65 : 0.08,
+        roughness: finish === 'glossy' ? 0.18 : 0.85,
+        emissive: new THREE.Color(colorHex),
+        emissiveIntensity: finish === 'glossy' ? 0.12 : 0.02
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      if (flattenY) {
+        mesh.scale.set(1, 1.35, 1);
+      }
+      return mesh;
+    }
+
+    // Costruisce l'intero albero 3D (Tronco, Chioma Normale o Innevata, Nastri, Punta, Palline, Regali)
+    function buildTreeEntity(config, isInteractiveWorkshop = false) {
+      const root = document.createElement('a-entity');
+
+      // 1. Tronco in legno
+      const trunk = document.createElement('a-cylinder');
+      trunk.setAttribute('position', '0 0.32 0');
+      trunk.setAttribute('radius', '0.20');
+      trunk.setAttribute('height', '0.64');
+      trunk.setAttribute('color', '#4a2c11');
+      trunk.setAttribute('material', 'roughness: 0.9');
+      root.appendChild(trunk);
+
+      // 2. Chioma dell'abete a 5 livelli conici sovrapposti
+      const isSnowy = config.type === 'snowy';
+      const foliageColor = isSnowy ? '#1e4d3b' : '#14532d';
+      const tiers = [
+        { y: 0.85, rBot: 1.25, rTop: 0.35, h: 0.95 },
+        { y: 1.42, rBot: 1.05, rTop: 0.28, h: 0.88 },
+        { y: 1.95, rBot: 0.85, rTop: 0.22, h: 0.80 },
+        { y: 2.42, rBot: 0.64, rTop: 0.15, h: 0.72 },
+        { y: 2.86, rBot: 0.42, rTop: 0.02, h: 0.66 }
+      ];
+
+      tiers.forEach((t, idx) => {
+        const cone = document.createElement('a-cone');
+        cone.setAttribute('position', `0 ${t.y} 0`);
+        cone.setAttribute('radius-bottom', t.rBot);
+        cone.setAttribute('radius-top', t.rTop);
+        cone.setAttribute('height', t.h);
+        cone.setAttribute('segments-radial', '16');
+        cone.setAttribute('color', foliageColor);
+        cone.setAttribute('material', 'roughness: 0.85; metalness: 0.05');
+
+        if (isInteractiveWorkshop) {
+          cone.classList.add('clickable', 'tree-branch');
+          cone.addEventListener('click', (evt) => {
+            evt.stopPropagation();
+            if (evt.detail && evt.detail.intersection) {
+              handleTreeBranchClick(evt.detail.intersection.point);
+            }
+          });
+        }
+        root.appendChild(cone);
+
+        // Se albero Innevato, aggiungi strati di neve floccata sui bordi dei rami
+        if (isSnowy) {
+          const snowCap = document.createElement('a-cone');
+          snowCap.setAttribute('position', `0 ${t.y - t.h * 0.34} 0`);
+          snowCap.setAttribute('radius-bottom', t.rBot * 1.02);
+          snowCap.setAttribute('radius-top', t.rBot * 0.72);
+          snowCap.setAttribute('height', t.h * 0.28);
+          snowCap.setAttribute('segments-radial', '16');
+          snowCap.setAttribute('color', '#f0f8ff');
+          snowCap.setAttribute('material', 'roughness: 0.92; metalness: 0.02');
+          root.appendChild(snowCap);
+        }
+      });
+
+      // 3. Lucine Natalizie a Spirale sull'Albero (Calde, Fredde Bianco Ghiaccio, Multicolor, Spente)
+      if (config.lights !== 'off') {
+        let lightColors = ['#fef08a', '#fde047', '#fed7aa']; // Calde
+        if (config.lights === 'cold') {
+          lightColors = ['#e0f7ff', '#bae6fd', '#f0f9ff', '#7dd3fc']; // Fredde Bianco Ghiaccio / Azzurro Cristallo
+        } else if (config.lights === 'multi') {
+          lightColors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#ec4899'];
+        }
+
+        const totalBulbs = 42;
+        for (let i = 0; i < totalBulbs; i++) {
+          const frac = i / totalBulbs; // 0 (basso) -> 1 (alto)
+          const y = 0.55 + frac * 2.52;
+          const maxR = (1.22 * (1 - frac * 0.88)) + 0.045;
+          const angle = frac * Math.PI * 10;
+          const bx = Math.cos(angle) * maxR;
+          const bz = Math.sin(angle) * maxR;
+          const col = lightColors[i % lightColors.length];
+          const glowIntensity = config.lights === 'cold' ? 1.85 : 1.45;
+
+          const bulb = document.createElement('a-sphere');
+          bulb.setAttribute('position', `${bx.toFixed(3)} ${y.toFixed(3)} ${bz.toFixed(3)}`);
+          bulb.setAttribute('radius', '0.025');
+          bulb.setAttribute('material', `color: ${col}; emissive: ${col}; emissiveIntensity: ${glowIntensity}; shader: standard`);
+          root.appendChild(bulb);
+        }
+      }
+
+      // 4. Nastri / Ghirlande a Spirale Continua (TubeGeometry 3D fluida)
+      if (config.ribbon && config.ribbon.type !== 'none') {
+        const ribHolder = document.createElement('a-entity');
+        const finish = config.ribbon.finish || 'glossy';
+
+        if (config.ribbon.type === 'classic') {
+          // Fettuccia di raso ampia e continua avvolta attorno all'abete
+          const ribbonMesh = createSpiralRibbonMesh(config.ribbon.color, finish, 4.0, 0, 0.038, true);
+          ribHolder.setObject3D('ribbonMesh', ribbonMesh);
+        } else if (config.ribbon.type === 'double') {
+          // Doppia spirale intrecciata a passo stretto
+          const group = new THREE.Group();
+          group.add(createSpiralRibbonMesh(config.ribbon.color, finish, 4.5, 0, 0.026, false));
+          group.add(createSpiralRibbonMesh('#FFD700', finish, 4.5, Math.PI, 0.020, false));
+          ribHolder.setObject3D('ribbonMesh', group);
+        } else if (config.ribbon.type === 'pearls') {
+          // Collana continua di sfere perlate ravvicinate lungo la spirale
+          const ribMat = getMaterialProps(finish, config.ribbon.color);
+          const steps = 82;
+          for (let i = 0; i < steps; i++) {
+            const frac = i / steps;
+            const y = 0.52 + frac * 2.52;
+            const maxR = (1.25 * (1 - frac * 0.89)) + 0.035;
+            const angle = frac * Math.PI * 8.5;
+            const rx = Math.cos(angle) * maxR;
+            const rz = Math.sin(angle) * maxR;
+
+            const pearl = document.createElement('a-sphere');
+            pearl.setAttribute('position', `${rx.toFixed(3)} ${y.toFixed(3)} ${rz.toFixed(3)}`);
+            pearl.setAttribute('radius', i % 2 === 0 ? '0.030' : '0.022');
+            pearl.setAttribute('material', ribMat);
+            ribHolder.appendChild(pearl);
+          }
+        }
+        root.appendChild(ribHolder);
+      }
+
+      // 5. Punta / Cimale sulla cima (y ~ 3.24)
+      if (config.topper && config.topper.type !== 'none') {
+        const topGroup = document.createElement('a-entity');
+        topGroup.setAttribute('position', '0 3.24 0');
+        const topMat = getMaterialProps('glossy', config.topper.color);
+
+        if (config.topper.type === 'star') {
+          for (let p = 0; p < 5; p++) {
+            const spike = document.createElement('a-cone');
+            const ang = p * 72;
+            spike.setAttribute('radius-bottom', '0.055');
+            spike.setAttribute('height', '0.21');
+            spike.setAttribute('rotation', `0 0 ${ang}`);
+            spike.setAttribute('position', `${-Math.sin(ang * Math.PI / 180) * 0.08} ${Math.cos(ang * Math.PI / 180) * 0.08} 0`);
+            spike.setAttribute('material', topMat);
+            topGroup.appendChild(spike);
+          }
+        } else if (config.topper.type === 'spire') {
+          const baseSphere = document.createElement('a-sphere');
+          baseSphere.setAttribute('radius', '0.11');
+          baseSphere.setAttribute('position', '0 0.06 0');
+          baseSphere.setAttribute('material', topMat);
+          topGroup.appendChild(baseSphere);
+
+          const needle = document.createElement('a-cone');
+          needle.setAttribute('radius-bottom', '0.055');
+          needle.setAttribute('height', '0.36');
+          needle.setAttribute('position', '0 0.28 0');
+          needle.setAttribute('material', topMat);
+          topGroup.appendChild(needle);
+        } else if (config.topper.type === 'comet') {
+          // Stella Cometa con coda arcuata
+          for (let p = 0; p < 5; p++) {
+            const spike = document.createElement('a-cone');
+            const ang = p * 72;
+            spike.setAttribute('radius-bottom', '0.045');
+            spike.setAttribute('height', '0.17');
+            spike.setAttribute('rotation', `0 0 ${ang}`);
+            spike.setAttribute('position', `${-Math.sin(ang * Math.PI / 180) * 0.065 - 0.06} ${Math.cos(ang * Math.PI / 180) * 0.065 + 0.06} 0`);
+            spike.setAttribute('material', topMat);
+            topGroup.appendChild(spike);
+          }
+          const tail = document.createElement('a-cone');
+          tail.setAttribute('radius-bottom', '0.075');
+          tail.setAttribute('height', '0.32');
+          tail.setAttribute('position', '0.08 0.02 0');
+          tail.setAttribute('rotation', '0 0 -115');
+          tail.setAttribute('material', topMat);
+          topGroup.appendChild(tail);
+        } else if (config.topper.type === 'bow') {
+          const knot = document.createElement('a-sphere');
+          knot.setAttribute('radius', '0.055');
+          knot.setAttribute('position', '0 0.08 0');
+          knot.setAttribute('material', topMat);
+          topGroup.appendChild(knot);
+
+          const wingL = document.createElement('a-cone');
+          wingL.setAttribute('radius-bottom', '0.095');
+          wingL.setAttribute('height', '0.18');
+          wingL.setAttribute('position', '-0.1 0.1 0');
+          wingL.setAttribute('rotation', '0 0 -75');
+          wingL.setAttribute('material', topMat);
+          topGroup.appendChild(wingL);
+
+          const wingR = document.createElement('a-cone');
+          wingR.setAttribute('radius-bottom', '0.095');
+          wingR.setAttribute('height', '0.18');
+          wingR.setAttribute('position', '0.1 0.1 0');
+          wingR.setAttribute('rotation', '0 0 75');
+          wingR.setAttribute('material', topMat);
+          topGroup.appendChild(wingR);
+        }
+
+        root.appendChild(topGroup);
+      }
+
+      // 6. Palline e Addobbi appesi
+      (config.ornaments || []).forEach(orn => {
+        root.appendChild(createOrnamentEntity(orn, isInteractiveWorkshop));
+      });
+
+      // 7. Oggetti sotto l'albero (Pandoro, Panettone, Regali, Trenino)
+      (config.baseItems || []).forEach((item, index) => {
+        root.appendChild(createBaseItemEntity(item, index, isInteractiveWorkshop));
+      });
+
+      return root;
+    }
+
+    // Aggiorna l'albero nel Laboratorio
+    function renderWorkshopTree() {
+      const container = document.getElementById('workshop-tree-root');
+      container.innerHTML = '';
+      const built = buildTreeEntity(currentTreeConfig, true);
+      container.appendChild(built);
+      document.getElementById('ornament-counter').textContent = currentTreeConfig.ornaments.length;
+      document.getElementById('base-items-count').textContent = currentTreeConfig.baseItems.length;
+    }
+
+    /* -----------------------------------------------------------
+       6. INTERAZIONE CON I RAMI (AGGIUNTA PALLINE A 360°)
+       ----------------------------------------------------------- */
+    function handleTreeBranchClick(worldPoint) {
+      if (toolState.eraserMode) {
+        showToast('Clicca su una pallina già appesa per rimuoverla!', '🧹');
+        return;
+      }
+
+      // Converti il punto d'impatto globale nelle coordinate locali della piattaforma girevole dell'albero
+      const turntableObj = document.getElementById('workshop-tree-turntable').object3D;
+      const localPoint = turntableObj.worldToLocal(worldPoint.clone());
+
+      // Sposta leggermente verso l'esterno rispetto all'asse centrale Y così la pallina appoggia bene sul ramo
+      const radialLen = Math.hypot(localPoint.x, localPoint.z);
+      if (radialLen > 0.01) {
+        localPoint.x += (localPoint.x / radialLen) * 0.045;
+        localPoint.z += (localPoint.z / radialLen) * 0.045;
+      }
+
+      const rotY = Math.atan2(localPoint.x, localPoint.z) * (180 / Math.PI);
+
+      const newOrn = {
+        id: 'orn_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+        shape: toolState.ornamentShape,
+        finish: toolState.ornamentFinish,
+        color: toolState.selectedColor.hex,
+        pos: {
+          x: Number(localPoint.x.toFixed(3)),
+          y: Number(localPoint.y.toFixed(3)),
+          z: Number(localPoint.z.toFixed(3))
+        },
+        rotY: Math.round(rotY)
+      };
+
+      currentTreeConfig.ornaments.push(newOrn);
+      renderWorkshopTree();
+      playBellSound(1174.66 + Math.random() * 250, 0.28);
+    }
+
+    function removeOrnamentById(id) {
+      currentTreeConfig.ornaments = currentTreeConfig.ornaments.filter(o => o.id !== id);
+      renderWorkshopTree();
+      playBellSound(440, 0.2);
+      showToast('Addobbo rimosso', '🧹');
+    }
+
+    function undoLastOrnament() {
+      if (currentTreeConfig.ornaments.length === 0) {
+        showToast('Nessun addobbo da annullare', 'ℹ️');
+        return;
+      }
+      currentTreeConfig.ornaments.pop();
+      renderWorkshopTree();
+      playBellSound(523.25, 0.2);
+    }
+
+    function clearAllOrnaments() {
+      currentTreeConfig.ornaments = [];
+      renderWorkshopTree();
+      showToast('Tutti gli addobbi sono stati rimossi', '✨');
+    }
+
+    /* -----------------------------------------------------------
+       7. CONTROLLI UI (SCHEDE, COLORI, OPZIONI ALBERO, NASTRI, REGALI)
+       ----------------------------------------------------------- */
+    function initColorPaletteUI() {
+      const grid = document.getElementById('color-swatches-grid');
+      grid.innerHTML = '';
+      COLOR_PALETTE.forEach((col, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = col.name;
+        btn.id = `swatch-${col.id}`;
+        btn.className = `color-swatch w-7 h-7 rounded-full border border-white/40 cursor-pointer ${idx === 0 ? 'active' : ''}`;
+        btn.style.backgroundColor = col.hex;
+        btn.onclick = () => selectColor(col);
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectColor(col) {
+      toolState.selectedColor = col;
+      toolState.eraserMode = false;
+      updateEraserButtonUI();
+
+      document.getElementById('selected-color-label').textContent = col.name;
+      document.querySelectorAll('.color-swatch').forEach(el => el.classList.remove('active'));
+      const activeSwatch = document.getElementById(`swatch-${col.id}`);
+      if (activeSwatch) activeSwatch.classList.add('active');
+
+      // Aggiorna automaticamente anche il colore della punta e del nastro se attivi
+      currentTreeConfig.topper.color = col.hex;
+      currentTreeConfig.ribbon.color = col.hex;
+      renderWorkshopTree();
+    }
+
+    function selectTab(tabName) {
+      ['tree', 'ornaments', 'ribbons', 'base'].forEach(t => {
+        const tabBtn = document.getElementById(`tab-${t}`);
+        const panel = document.getElementById(`panel-${t}`);
+        if (t === tabName) {
+          tabBtn.className = 'py-2.5 px-1 text-center text-amber-300 border-b-2 border-amber-400 bg-white/5 transition';
+          panel.classList.remove('hidden');
+        } else {
+          tabBtn.className = 'py-2.5 px-1 text-center text-slate-300 hover:text-white transition';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    function setTreeType(type) {
+      currentTreeConfig.type = type;
+      document.getElementById('btn-tree-normal').className = type === 'normal'
+        ? 'p-2.5 rounded-xl border border-amber-400 bg-emerald-950/60 text-left transition flex items-center gap-2'
+        : 'p-2.5 rounded-xl border border-white/15 bg-slate-900/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2';
+      document.getElementById('btn-tree-snowy').className = type === 'snowy'
+        ? 'p-2.5 rounded-xl border border-amber-400 bg-sky-950/60 text-left transition flex items-center gap-2'
+        : 'p-2.5 rounded-xl border border-white/15 bg-slate-900/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2';
+      renderWorkshopTree();
+      playBellSound(880, 0.2);
+    }
+
+    function setLightsMode(mode) {
+      currentTreeConfig.lights = mode;
+      ['warm', 'cold', 'multi', 'off'].forEach(m => {
+        const isCold = m === 'cold';
+        const baseText = isCold ? 'text-sky-200' : 'text-slate-300';
+        document.getElementById(`btn-lights-${m}`).className = m === mode
+          ? 'py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-amber-200 text-left'
+          : `py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium ${baseText} text-left`;
+      });
+      renderWorkshopTree();
+      playBellSound(mode === 'cold' ? 1318.5 : 987.7, 0.22);
+    }
+
+    function setTopperType(type) {
+      currentTreeConfig.topper.type = type;
+      currentTreeConfig.topper.color = toolState.selectedColor.hex;
+      ['star', 'spire', 'comet', 'bow', 'none'].forEach(t => {
+        const colSpan = t === 'none' ? ' col-span-2' : '';
+        document.getElementById(`btn-topper-${t}`).className = (t === type
+          ? 'py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-left'
+          : 'py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left') + colSpan;
+      });
+      renderWorkshopTree();
+      playBellSound(1318.5, 0.25);
+    }
+
+    function setOrnamentShape(shape) {
+      toolState.ornamentShape = shape;
+      toolState.eraserMode = false;
+      updateEraserButtonUI();
+      ['sphere', 'disc', 'star', 'bow', 'heart', 'candycane'].forEach(s => {
+        const el = document.getElementById(`btn-shape-${s}`);
+        if (!el) return;
+        el.className = s === shape
+          ? 'py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium'
+          : 'py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium';
+      });
+    }
+
+    function toggleEraserMode() {
+      toolState.eraserMode = !toolState.eraserMode;
+      updateEraserButtonUI();
+      if (toolState.eraserMode) {
+        showToast('Modalità Rimozione attiva: clicca su una pallina per toglierla', '🧹');
+      }
+    }
+
+    function updateEraserButtonUI() {
+      const btn = document.getElementById('btn-eraser-mode');
+      btn.className = toolState.eraserMode
+        ? 'py-2 px-2 rounded-lg border-2 border-red-400 bg-red-600 text-white font-bold shadow-md col-span-3'
+        : 'py-2 px-2 rounded-lg border border-red-400/40 bg-red-950/40 text-red-200 font-medium col-span-3';
+    }
+
+    function setOrnamentFinish(finish) {
+      toolState.ornamentFinish = finish;
+      ['glossy', 'matte', 'glitter'].forEach(f => {
+        document.getElementById(`btn-finish-${f}`).className = f === finish
+          ? 'py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium'
+          : 'py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium';
+      });
+    }
+
+    function setRibbonType(type) {
+      currentTreeConfig.ribbon.type = type;
+      currentTreeConfig.ribbon.color = toolState.selectedColor.hex;
+      ['none', 'classic', 'pearls', 'double'].forEach(r => {
+        document.getElementById(`btn-ribbon-${r}`).className = r === type
+          ? 'py-2 px-2.5 rounded-lg border border-amber-400 bg-amber-500/20 font-medium text-left'
+          : 'py-2 px-2.5 rounded-lg border border-white/15 bg-slate-900/60 font-medium text-left';
+      });
+      renderWorkshopTree();
+    }
+
+    function setRibbonFinish(finish) {
+      currentTreeConfig.ribbon.finish = finish;
+      ['glossy', 'matte'].forEach(f => {
+        document.getElementById(`btn-ribfinish-${f}`).className = f === finish
+          ? 'py-2 px-2 rounded-lg border border-amber-400 bg-amber-500/20 font-medium'
+          : 'py-2 px-2 rounded-lg border border-white/15 bg-slate-900/60 font-medium';
+      });
+      renderWorkshopTree();
+    }
+
+    function addBaseItem(type) {
+      if (currentTreeConfig.baseItems.length >= 8) {
+        showToast('Spazio sotto l\'albero pieno (max 8 oggetti)! Clicca su un oggetto per toglierlo.', '🎁');
+        return;
+      }
+      currentTreeConfig.baseItems.push({
+        id: 'base_' + Date.now() + '_' + Math.random().toString(36).substr(2, 3),
+        type: type,
+        color: toolState.selectedColor.hex
+      });
+      renderWorkshopTree();
+      playBellSound(987.77, 0.25);
+    }
+
+    function removeBaseItemById(id) {
+      currentTreeConfig.baseItems = currentTreeConfig.baseItems.filter(b => b.id !== id);
+      renderWorkshopTree();
+      showToast('Oggetto rimosso da sotto l\'albero', '🧹');
+    }
+
+    function clearBaseItems() {
+      currentTreeConfig.baseItems = [];
+      renderWorkshopTree();
+      showToast('Base dell\'albero liberata', '✨');
+    }
+
+    function rotateTree(deltaDeg) {
+      treeRotationY = (treeRotationY + deltaDeg + 360) % 360;
+      document.getElementById('tree-rotation-slider').value = treeRotationY;
+      document.getElementById('workshop-tree-turntable').setAttribute('rotation', `0 ${treeRotationY} 0`);
+    }
+
+    function setTreeRotation(deg) {
+      treeRotationY = Number(deg);
+      document.getElementById('workshop-tree-turntable').setAttribute('rotation', `0 ${treeRotationY} 0`);
+    }
+
+    function setCameraZoom(dist) {
+      cameraZoomDistance = Math.max(2.2, Math.min(6.2, Number(dist)));
+      const slider = document.getElementById('zoom-slider');
+      if (slider) slider.value = cameraZoomDistance;
+      if (currentMode === 'workshop') {
+        document.getElementById('player-rig').setAttribute('position', `0 0 ${cameraZoomDistance.toFixed(2)}`);
+      }
+    }
+
+    function adjustZoom(delta) {
+      setCameraZoom(cameraZoomDistance + delta);
+    }
+
+    function resetWorkshopForNewVisitor() {
+      currentTreeConfig.type = 'normal';
+      currentTreeConfig.lights = 'warm';
+      currentTreeConfig.topper = { type: 'star', color: '#FFD700' };
+      currentTreeConfig.ribbon = { type: 'none', color: '#FFD700', finish: 'glossy' };
+      currentTreeConfig.ornaments = [];
+      currentTreeConfig.baseItems = [];
+      setTreeRotation(0);
+      setCameraZoom(4.6);
+      setTreeType('normal');
+      setLightsMode('warm');
+      setTopperType('star');
+      setRibbonType('none');
+      renderWorkshopTree();
+      showToast('Nuovo albero pronto per il prossimo visitatore!', '🎄');
+    }
+
+    function openMainMenu() {
+      document.getElementById('main-menu-overlay').classList.remove('hidden');
+    }
+
+    function startExperience(targetMode) {
+      handleFirstUserInteraction();
+      document.getElementById('main-menu-overlay').classList.add('hidden');
+      switchMode(targetMode);
+    }
+
+    function openCreditsModal() {
+      document.getElementById('credits-modal').classList.remove('hidden');
+    }
+
+    function closeCreditsModal() {
+      document.getElementById('credits-modal').classList.add('hidden');
+    }
+
+    /* -----------------------------------------------------------
+       8. PARCO INNEVATO DELLA COMMUNITY (SOLO ALBERI REALI SALVATI ONLINE)
+       ----------------------------------------------------------- */
+    let selectedParkTreeId = null;
+
+    function loadAllParkTrees() {
+      return cloudTreesList;
+    }
+
+    function renderParkWorld() {
+      const container = document.getElementById('park-trees-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const trees = loadAllParkTrees();
+      updateParkBadges(trees.length);
+
+      if (trees.length === 0) {
+        // Cartello centrale accogliente quando il parco è pronto per il primo albero dei visitatori
+        const emptySign = document.createElement('a-entity');
+        emptySign.setAttribute('position', '0 1.4 -3.2');
+        emptySign.innerHTML = `
+          <a-box width="2.8" height="1.15" depth="0.08" color="#d97706" material="metalness: 0.7; roughness: 0.25"></a-box>
+          <a-box width="2.65" height="1.0" depth="0.09" position="0 0 0.01" color="#0b1324">
+            <a-text value="IL PARCO ATTENDE IL PRIMO ALBERO!\nTorna in Laboratorio, crea il tuo\ne salvalo qui per tutti i visitatori." align="center" baseline="center" color="#fef08a" width="2.5" line-height="56" position="0 0 0.05"></a-text>
+          </a-box>
+        `;
+        container.appendChild(emptySign);
+        return;
+      }
+
+      trees.forEach((treeData, index) => {
+        const row = Math.floor(index / 2);
+        const side = index % 2 === 0 ? -1 : 1;
+        const posX = side * 3.8;
+        const posZ = -2.5 - row * 5.2;
+
+        const plot = document.createElement('a-entity');
+        plot.setAttribute('position', `${posX} 0 ${posZ}`);
+        plot.setAttribute('rotation', `0 ${side === -1 ? 24 : -24} 0`);
+
+        // Base circolare innevata con bordo dorato
+        const baseRing = document.createElement('a-cylinder');
+        baseRing.setAttribute('position', '0 0.06 0');
+        baseRing.setAttribute('radius', '1.55');
+        baseRing.setAttribute('height', '0.12');
+        baseRing.setAttribute('color', '#b45309');
+        plot.appendChild(baseRing);
+
+        const baseSnow = document.createElement('a-cylinder');
+        baseSnow.setAttribute('position', '0 0.13 0');
+        baseSnow.setAttribute('radius', '1.46');
+        baseSnow.setAttribute('height', '0.03');
+        baseSnow.setAttribute('color', '#f8fafc');
+        plot.appendChild(baseSnow);
+
+        // Costruisci l'albero del visitatore
+        const treeEntity = buildTreeEntity(treeData.config, false);
+        treeEntity.setAttribute('position', '0 0.14 0');
+        plot.appendChild(treeEntity);
+
+        // Targhetta 3D davanti all'albero con Nome, Autore e Cuori
+        const sign = document.createElement('a-entity');
+        sign.setAttribute('position', '0 0.48 1.58');
+        sign.setAttribute('rotation', '-16 0 0');
+
+        const signPost = document.createElement('a-cylinder');
+        signPost.setAttribute('position', '0 -0.26 -0.02');
+        signPost.setAttribute('radius', '0.035');
+        signPost.setAttribute('height', '0.52');
+        signPost.setAttribute('color', '#451a03');
+        sign.appendChild(signPost);
+
+        const signFrame = document.createElement('a-box');
+        signFrame.setAttribute('width', '1.68');
+        signFrame.setAttribute('height', '0.68');
+        signFrame.setAttribute('depth', '0.055');
+        signFrame.setAttribute('color', '#f59e0b');
+        signFrame.setAttribute('material', 'metalness: 0.75; roughness: 0.25');
+        sign.appendChild(signFrame);
+
+        const signBoard = document.createElement('a-box');
+        signBoard.classList.add('clickable');
+        signBoard.setAttribute('position', '0 0 0.01');
+        signBoard.setAttribute('width', '1.58');
+        signBoard.setAttribute('height', '0.58');
+        signBoard.setAttribute('depth', '0.055');
+        signBoard.setAttribute('color', '#0b1324');
+        signBoard.setAttribute('material', 'roughness: 0.45');
+
+        const titleLine = document.createElement('a-text');
+        titleLine.setAttribute('value', treeData.title.toUpperCase());
+        titleLine.setAttribute('align', 'center');
+        titleLine.setAttribute('baseline', 'center');
+        titleLine.setAttribute('font', 'exo2bold');
+        titleLine.setAttribute('color', '#fde047');
+        titleLine.setAttribute('width', '2.15');
+        titleLine.setAttribute('position', '0 0.14 0.035');
+        signBoard.appendChild(titleLine);
+
+        const authorLine = document.createElement('a-text');
+        authorLine.setAttribute('value', `Creato da ${treeData.author}`);
+        authorLine.setAttribute('align', 'center');
+        authorLine.setAttribute('baseline', 'center');
+        authorLine.setAttribute('color', '#e2e8f0');
+        authorLine.setAttribute('width', '1.85');
+        authorLine.setAttribute('position', '0 -0.01 0.035');
+        signBoard.appendChild(authorLine);
+
+        const likesLine = document.createElement('a-text');
+        likesLine.setAttribute('value', `CUORI: ${treeData.likes}`);
+        likesLine.setAttribute('align', 'center');
+        likesLine.setAttribute('baseline', 'center');
+        likesLine.setAttribute('font', 'exo2bold');
+        likesLine.setAttribute('color', '#fda4af');
+        likesLine.setAttribute('width', '1.9');
+        likesLine.setAttribute('position', '0 -0.16 0.035');
+        signBoard.appendChild(likesLine);
+
+        const clickHitbox = document.createElement('a-cylinder');
+        clickHitbox.classList.add('clickable');
+        clickHitbox.setAttribute('position', '0 1.7 0');
+        clickHitbox.setAttribute('radius', '1.3');
+        clickHitbox.setAttribute('height', '3.4');
+        clickHitbox.setAttribute('material', 'opacity: 0; transparent: true; depthWrite: false');
+
+        const onSelectTree = (evt) => {
+          evt.stopPropagation();
+          selectParkTree(treeData.id);
+        };
+        signBoard.addEventListener('click', onSelectTree);
+        clickHitbox.addEventListener('click', onSelectTree);
+
+        sign.appendChild(signBoard);
+        plot.appendChild(sign);
+        plot.appendChild(clickHitbox);
+
+        container.appendChild(plot);
+      });
+    }
+
+    function selectParkTree(treeId) {
+      const trees = loadAllParkTrees();
+      const found = trees.find(t => t.id === treeId);
+      if (!found) return;
+
+      selectedParkTreeId = treeId;
+      document.getElementById('park-default-hint').classList.add('hidden');
+      const card = document.getElementById('park-tree-card');
+      card.classList.remove('hidden');
+
+      document.getElementById('park-card-badge').textContent = '✨ Albero dei Visitatori';
+      document.getElementById('park-card-title').textContent = found.title;
+      document.getElementById('park-card-author').textContent = found.author;
+      document.getElementById('park-card-date').textContent = found.date || 'Esposizione';
+      document.getElementById('park-card-likes').textContent = found.likes;
+      playBellSound(1046.5, 0.2);
+    }
+
+    async function likeSelectedParkTree() {
+      if (!selectedParkTreeId || !db || !currentUser) return;
+      try {
+        const treeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'christmas_trees', selectedParkTreeId);
+        await updateDoc(treeDocRef, { likes: increment(1) });
+        const currentLikes = Number(document.getElementById('park-card-likes').textContent || 0) + 1;
+        document.getElementById('park-card-likes').textContent = currentLikes;
+        playBellSound(1318.5, 0.3);
+        showToast('Cuore inviato all\'albero!', '❤️');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    /* -----------------------------------------------------------
+       9. MODALE DI SALVATAGGIO CLOUD E CAMBIO MODALITÀ (WORKSHOP <-> PARK)
+       ----------------------------------------------------------- */
+    function openSaveModal() {
+      document.getElementById('save-modal').classList.remove('hidden');
+    }
+
+    function closeSaveModal() {
+      document.getElementById('save-modal').classList.add('hidden');
+    }
+
+    async function confirmSaveTree() {
+      const authorInput = document.getElementById('input-author-name').value.trim();
+      const titleInput = document.getElementById('input-tree-title').value.trim();
+
+      const authorName = authorInput || 'Visitatore';
+      const treeTitle = titleInput || 'Il Mio Albero Magico';
+
+      const nowDate = new Date().toLocaleDateString('it-IT', { day: '2-digit', month: 'short' });
+
+      const newPayload = {
+        author: authorName,
+        title: treeTitle,
+        date: nowDate,
+        createdAt: Date.now(),
+        likes: 1,
+        configJson: JSON.stringify(currentTreeConfig)
+      };
+
+      closeSaveModal();
+      document.getElementById('input-author-name').value = '';
+      document.getElementById('input-tree-title').value = '';
+
+      if (db && currentUser) {
+        try {
+          const treesRef = collection(db, 'artifacts', appId, 'public', 'data', 'christmas_trees');
+          const docRef = await addDoc(treesRef, newPayload);
+          playMagicSaveSound();
+          switchMode('park');
+          setTimeout(() => selectParkTree(docRef.id), 350);
+          showToast(`"${treeTitle}" pubblicato nel Parco online!`, '🎄');
+          return;
+        } catch (err) {
+          console.error('Errore salvataggio cloud:', err);
+        }
+      }
+      // Fallback locale (funziona anche su GitHub Pages!)
+      const localId = 'local_' + Date.now();
+      cloudTreesList.unshift({
+        id: localId,
+        author: authorName,
+        title: treeTitle,
+        date: nowDate,
+        createdAt: Date.now(),
+        likes: 1,
+        config: JSON.parse(JSON.stringify(currentTreeConfig))
+      });
+      saveLocalBackupTrees(cloudTreesList);
+      renderParkWorld();
+      playMagicSaveSound();
+      switchMode('park');
+      selectParkTree(localId);
+      showToast(`"${treeTitle}" esposto nel Parco Innevato!`, '🎄');
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const workshopWorld = document.getElementById('workshop-world');
+      const parkWorld = document.getElementById('park-world');
+      const workshopUI = document.getElementById('workshop-ui');
+      const parkUI = document.getElementById('park-ui');
+      const playerRig = document.getElementById('player-rig');
+      const btnWorkshop = document.getElementById('btn-switch-workshop');
+      const btnPark = document.getElementById('btn-switch-park');
+
+      if (mode === 'workshop') {
+        workshopWorld.setAttribute('visible', 'true');
+        parkWorld.setAttribute('visible', 'false');
+        workshopUI.classList.remove('hidden');
+        parkUI.classList.add('hidden');
+        document.getElementById('mode-subtitle').textContent = 'Laboratorio di Decorazione';
+
+        btnWorkshop.className = 'bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg transition flex items-center gap-1.5 ring-2 ring-amber-300';
+        btnPark.className = 'glass-panel hover:bg-slate-800/90 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+
+        playerRig.setAttribute('position', `0 0 ${cameraZoomDistance.toFixed(2)}`);
+        playerRig.setAttribute('rotation', '0 0 0');
+      } else {
+        renderParkWorld();
+        workshopWorld.setAttribute('visible', 'false');
+        parkWorld.setAttribute('visible', 'true');
+        workshopUI.classList.add('hidden');
+        parkUI.classList.remove('hidden');
+        document.getElementById('mode-subtitle').textContent = 'Parco Innevato della Community';
+
+        btnPark.className = 'bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-lg transition flex items-center gap-1.5 ring-2 ring-amber-300';
+        btnWorkshop.className = 'glass-panel hover:bg-slate-800/90 text-white px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+
+        playerRig.setAttribute('position', '0 0 4.8');
+        playerRig.setAttribute('rotation', '0 0 0');
+      }
+    }
+
+    // Esponi le funzioni globalmente per gli attributi onclick dell'HTML
+    Object.assign(window, {
+      startExperience,
+      openMainMenu,
+      openCreditsModal,
+      closeCreditsModal,
+      switchMode,
+      toggleMusic,
+      setMusicVolume,
+      nextChristmasSong,
+      rotateTree,
+      setTreeRotation,
+      setCameraZoom,
+      adjustZoom,
+      undoLastOrnament,
+      resetWorkshopForNewVisitor,
+      openSaveModal,
+      closeSaveModal,
+      confirmSaveTree,
+      selectTab,
+      setTreeType,
+      setLightsMode,
+      setTopperType,
+      setOrnamentShape,
+      toggleEraserMode,
+      setOrnamentFinish,
+      clearAllOrnaments,
+      setRibbonType,
+      setRibbonFinish,
+      addBaseItem,
+      clearBaseItems,
+      likeSelectedParkTree
+    });
+
+    /* -----------------------------------------------------------
+       10. POPOLAMENTO SCENOGRAFIA SFONDO E STELLE
+       ----------------------------------------------------------- */
+    function populateScenery() {
+      // Stelle nel cielo
+      const starsContainer = document.getElementById('stars-container');
+      for (let i = 0; i < 140; i++) {
+        const star = document.createElement('a-sphere');
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * (Math.PI * 0.45);
+        const r = 68;
+        const sx = r * Math.sin(phi) * Math.cos(theta);
+        const sy = r * Math.cos(phi) + 8;
+        const sz = r * Math.sin(phi) * Math.sin(theta);
+        star.setAttribute('position', `${sx.toFixed(1)} ${sy.toFixed(1)} ${sz.toFixed(1)}`);
+        star.setAttribute('radius', (0.08 + Math.random() * 0.14).toFixed(2));
+        star.setAttribute('material', 'color: #ffffff; shader: flat; fog: false');
+        starsContainer.appendChild(star);
+      }
+
+      // Abeti innevati sullo sfondo del Laboratorio
+      const wsTrees = document.getElementById('workshop-bg-trees');
+      const bgCoords = [
+        [-7, -6], [-4.5, -8], [4.5, -8], [7, -6],
+        [-9, -2], [9, -2], [-8, 3], [8, 3]
+      ];
+      bgCoords.forEach(([bx, bz]) => {
+        const pine = createSimpleBackgroundPine(bx, bz, 0.9 + Math.random() * 0.5);
+        wsTrees.appendChild(pine);
+      });
+
+      // Lampioni e pini sullo sfondo del Parco Innevato
+      const parkScenery = document.getElementById('park-scenery-container');
+      for (let i = 0; i < 6; i++) {
+        const z = -1 - i * 5;
+        [-1.9, 1.9].forEach(lx => {
+          const lamp = document.createElement('a-entity');
+          lamp.setAttribute('position', `${lx} 0 ${z}`);
+          lamp.innerHTML = `
+            <a-cylinder position="0 1.35 0" radius="0.05" height="2.7" color="#1e293b"></a-cylinder>
+            <a-box position="0 2.75 0" width="0.3" height="0.38" depth="0.3" color="#fef08a" material="emissive: #f59e0b; emissiveIntensity: 0.95"></a-box>
+            <a-cone position="0 3.04 0" radius-bottom="0.25" height="0.22" color="#1e293b"></a-cone>
+          `;
+          parkScenery.appendChild(lamp);
+        });
+
+        // Pini esterni del parco
+        parkScenery.appendChild(createSimpleBackgroundPine(-8.5, z - 1.5, 1.2));
+        parkScenery.appendChild(createSimpleBackgroundPine(8.5, z - 1.5, 1.2));
+      }
+    }
+
+    function createSimpleBackgroundPine(x, z, scale = 1) {
+      const g = document.createElement('a-entity');
+      g.setAttribute('position', `${x} 0 ${z}`);
+      g.setAttribute('scale', `${scale} ${scale} ${scale}`);
+      g.innerHTML = `
+        <a-cylinder position="0 0.4 0" radius="0.18" height="0.8" color="#3e2723"></a-cylinder>
+        <a-cone position="0 1.3 0" radius-bottom="1.1" height="1.5" color="#14532d"></a-cone>
+        <a-cone position="0 2.1 0" radius-bottom="0.85" height="1.3" color="#166534"></a-cone>
+        <a-cone position="0 2.8 0" radius-bottom="0.55" height="1.1" color="#f0f9ff"></a-cone>
+      `;
+      return g;
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, icon = '✨') {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3200);
+    }
+
+    /* -----------------------------------------------------------
+       11. INIZIALIZZAZIONE ALL'AVVIO E LISTENER VR
+       ----------------------------------------------------------- */
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudStorage();
+      initColorPaletteUI();
+      populateScenery();
+      renderWorkshopTree();
+      renderParkWorld();
+
+      // Collegamento pulsanti diegetici 3D (utilizzabili con laser VR o mouse)
+      document.getElementById('vr-btn-to-park').addEventListener('click', () => switchMode('park'));
+      document.getElementById('vr-btn-to-workshop').addEventListener('click', () => switchMode('workshop'));
+      document.getElementById('vr-rot-left').addEventListener('click', () => rotateTree(-35));
+      document.getElementById('vr-rot-right').addEventListener('click', () => rotateTree(35));
+
+      // Comandi completi per Controller VR (Console Diegetica 3D)
+      const vrShapes = ['sphere', 'disc', 'star', 'bow', 'heart', 'candycane'];
+      const vrLights = ['warm', 'cold', 'multi', 'off'];
+      const vrRibbons = ['none', 'classic', 'pearls', 'double'];
+      const vrToppers = ['star', 'spire', 'comet', 'bow'];
+      const vrBaseOrder = ['train', 'pandoro', 'panettone', 'gift_box'];
+      let vrColorIdx = 0;
+      let vrBaseIdx = 0;
+
+      document.getElementById('vr-cycle-tree').addEventListener('click', () => {
+        setTreeType(currentTreeConfig.type === 'normal' ? 'snowy' : 'normal');
+      });
+      document.getElementById('vr-cycle-lights').addEventListener('click', () => {
+        const nextL = vrLights[(vrLights.indexOf(currentTreeConfig.lights) + 1) % vrLights.length];
+        setLightsMode(nextL);
+      });
+      document.getElementById('vr-cycle-shape').addEventListener('click', () => {
+        const nextS = vrShapes[(vrShapes.indexOf(toolState.ornamentShape) + 1) % vrShapes.length];
+        setOrnamentShape(nextS);
+      });
+      document.getElementById('vr-cycle-color').addEventListener('click', () => {
+        vrColorIdx = (vrColorIdx + 1) % COLOR_PALETTE.length;
+        selectColor(COLOR_PALETTE[vrColorIdx]);
+      });
+      document.getElementById('vr-cycle-ribbon').addEventListener('click', () => {
+        const nextR = vrRibbons[(vrRibbons.indexOf(currentTreeConfig.ribbon.type) + 1) % vrRibbons.length];
+        setRibbonType(nextR);
+        const nextT = vrToppers[(vrToppers.indexOf(currentTreeConfig.topper.type) + 1) % vrToppers.length];
+        setTopperType(nextT);
+      });
+      document.getElementById('vr-add-base').addEventListener('click', () => {
+        addBaseItem(vrBaseOrder[vrBaseIdx % vrBaseOrder.length]);
+        vrBaseIdx++;
+      });
+      document.getElementById('vr-undo-btn').addEventListener('click', () => undoLastOrnament());
+
+      // Supporto levette analogiche (thumbstick) dei controller VR per ruotare l'albero o muoversi nel Parco!
+      const leftHand = document.getElementById('left-hand');
+      const rightHand = document.getElementById('right-hand');
+      const handleThumbstick = (evt) => {
+        const x = evt.detail.x || 0;
+        const y = evt.detail.y || 0;
+        if (Math.abs(x) > 0.25) {
+          if (currentMode === 'workshop') {
+            rotateTree(x * 3.5);
+          } else {
+            const rig = document.getElementById('player-rig');
+            const rot = rig.getAttribute('rotation');
+            rig.setAttribute('rotation', `0 ${rot.y - x * 2.5} 0`);
+          }
+        }
+        if (Math.abs(y) > 0.25 && currentMode === 'park') {
+          const rig = document.getElementById('player-rig');
+          const pos = rig.getAttribute('position');
+          const rotRad = (rig.getAttribute('rotation').y || 0) * Math.PI / 180;
+          rig.setAttribute('position', `${pos.x + Math.sin(rotRad) * y * 0.08} 0 ${pos.z + Math.cos(rotRad) * y * 0.08}`);
+        }
+      };
+      if (leftHand) leftHand.addEventListener('thumbstickmoved', handleThumbstick);
+      if (rightHand) rightHand.addEventListener('thumbstickmoved', handleThumbstick);
+
+      // Supporto rotellina del mouse per lo zoom nel laboratorio
+      window.addEventListener('wheel', (e) => {
+        if (currentMode === 'workshop' && document.getElementById('main-menu-overlay').classList.contains('hidden')) {
+          adjustZoom(e.deltaY > 0 ? 0.35 : -0.35);
+        }
+      }, { passive: true });
+
+      // Gestione ingresso/uscita modalità visore VR
+      const sceneEl = document.getElementById('main-scene');
+      sceneEl.addEventListener('enter-vr', () => {
+        document.getElementById('vr-gaze-cursor').setAttribute('visible', 'true');
+      });
+      sceneEl.addEventListener('exit-vr', () => {
+        document.getElementById('vr-gaze-cursor').setAttribute('visible', 'false');
+      });
+
+      // Avvia l'atmosfera sonora invernale al primo click/tocco dell'utente
+      window.addEventListener('pointerdown', handleFirstUserInteraction, { once: true });
+      window.addEventListener('keydown', handleFirstUserInteraction, { once: true });
+    });
+  </script>
+</body>
+</html>
